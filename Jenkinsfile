@@ -25,7 +25,7 @@ pipeline {
 
         string(
             name: 'DOCKERFILE_PATH',
-            defaultValue: 'dockerfile',
+            defaultValue: 'Dockerfile',
             description: 'Relative path to the application Dockerfile',
             trim: true
         )
@@ -43,7 +43,7 @@ pipeline {
     environment {
         TEST_IMAGE = "${params.TEST_IMAGE != null ? params.TEST_IMAGE : 'python:3.13-slim'}"
         IMAGE_NAME = "${params.IMAGE_NAME != null ? params.IMAGE_NAME : 'ai-devops-platform'}"
-        DOCKERFILE_PATH = "${params.DOCKERFILE_PATH != null ? params.DOCKERFILE_PATH : 'dockerfile'}"
+        DOCKERFILE_PATH = "${params.DOCKERFILE_PATH != null ? params.DOCKERFILE_PATH : 'Dockerfile'}"
         APP_ENV = "${params.APP_ENV != null ? params.APP_ENV : 'development'}"
     }
 
