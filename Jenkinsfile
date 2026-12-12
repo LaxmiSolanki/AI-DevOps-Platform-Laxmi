@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -39,6 +38,13 @@ pipeline {
             ],
             description: 'Application environment used during automated testing'
         )
+    }
+
+    environment {
+        TEST_IMAGE = "${params.TEST_IMAGE != null ? params.TEST_IMAGE : 'python:3.13-slim'}"
+        IMAGE_NAME = "${params.IMAGE_NAME != null ? params.IMAGE_NAME : 'ai-devops-platform'}"
+        DOCKERFILE_PATH = "${params.DOCKERFILE_PATH != null ? params.DOCKERFILE_PATH : 'dockerfile'}"
+        APP_ENV = "${params.APP_ENV != null ? params.APP_ENV : 'development'}"
     }
 
     stages {
@@ -186,7 +192,7 @@ pipeline {
     post {
         success {
             echo 'Pipeline completed successfully.'
-            echo "Docker image: ${params.IMAGE_NAME}:ci-${env.BUILD_NUMBER}"
+            echo "Docker image: ${env.IMAGE_NAME}:ci-${env.BUILD_NUMBER}"
         }
 
         failure {
