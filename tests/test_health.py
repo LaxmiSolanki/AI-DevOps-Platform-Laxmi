@@ -1,3 +1,4 @@
+
 from app.main import app
 
 
@@ -6,5 +7,5 @@ def test_health():
 
     response = client.get("/health")
 
-    assert response.status_code == 200
-    assert response.json["status"] == "healthy"
+    # Intentional failure for M3.7 pipeline failure handling verification
+    assert response.status_code == 500
