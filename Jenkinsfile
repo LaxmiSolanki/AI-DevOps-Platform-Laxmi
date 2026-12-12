@@ -8,6 +8,8 @@ pipeline {
 
     environment {
         TEST_IMAGE = 'python:3.13-slim'
+        IMAGE_NAME = 'ai-devops-platform'
+        DOCKERFILE_PATH = 'Dockerfile'
     }
 
     stages {
@@ -25,6 +27,7 @@ pipeline {
                 echo 'Verifying Jenkins build environment...'
                 sh 'git --version'
                 sh 'docker version'
+                sh 'docker buildx version'
             }
         }
 
@@ -57,11 +60,40 @@ pipeline {
                 '''
             }
         }
+
+        stage('Build Docker Image') {
+            steps {
+                echo 'Building application Docker image...'
+
+                sh '''
+                    set -eu
+
+                    IMAGE_TAG="${IMAGE_NAME}:ci-${BUILD_NUMBER}"
+                    GIT_REVISION=$(git rev-parse HEAD)
+
+                    echo "Building image: $IMAGE_TAG"
+                    echo "Git revision: $GIT_REVISION"
+
+                    docker buildx build \
+                        --load \
+                        -f "$DOCKERFILE_PATH" \
+                        --label "org.opencontainers.image.revision=$GIT_REVISION" \
+                        -t "$IMAGE_TAG" \
+                        .
+
+                    echo "Docker image built successfully: $IMAGE_TAG"
+
+                    docker image inspect "$IMAGE_TAG" --format='Image ID: {{.Id}}'
+                    docker images "$IMAGE_NAME"
+                '''
+            }
+        }
     }
 
     post {
         success {
             echo 'Pipeline completed successfully.'
+            echo "Docker image: ${IMAGE_NAME}:ci-${BUILD_NUMBER}"
         }
 
         failure {
