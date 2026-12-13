@@ -1,0 +1,22 @@
+
+---
+project_name: ai-devops-platform
+milestone_name: m4
+
+platform_container_name: ai-devops-platform-m4
+platform_network_name: ai-devops-m4-network
+
+platform_host: "127.0.0.1"
+platform_host_port: 5001
+platform_container_port: 5000
+platform_expected_environment: development
+
+platform_base_url: "http://{{ platform_host }}:{{ platform_host_port }}"
+platform_health_url: "{{ platform_base_url }}/health"
+platform_expected_root_message: "AI DevOps Platform is running"
+
+platform_http_timeout: 5
+platform_health_retries: 10
+platform_health_delay: 3
+
+platform_config_dir: "{{ ansible_facts['user_dir'] }}/.ai-devops-platform/m4"

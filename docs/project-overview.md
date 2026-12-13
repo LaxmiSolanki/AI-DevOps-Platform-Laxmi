@@ -3,7 +3,7 @@
 - **Project type:** Academic final-year project.
 - **Group members:** Laxmi Solanki and Upasana Parmar.
 - **Shared documentation:** Identical in both independently maintained repositories.
-- **Technical baseline:** 12 December 2026; M0–M2 completed, M3 technical CI foundation verified. Documentation, final verification and merge status are tracked separately for each repository.
+- **Technical baseline:** 14 December 2026; M0–M3 completed, M4 local automation implemented. Individual validation and closure are tracked separately.
 
 Use the [environment profile](environment-profile.md) for local settings and [verification results](verification-results.md) for individual evidence. The tracked implementation files in each repository are authoritative. These individual reference files are introduced in M3.9.6.
 
@@ -18,7 +18,7 @@ Specific objectives:
 - Establish a version-controlled and reproducible development workflow.
 - Automate application testing and Docker image generation through Jenkins.
 - Standardize supported application inputs through a deployment contract.
-- Introduce infrastructure automation and Kubernetes deployment in later milestones.
+- Implement local infrastructure automation (M4), then introduce Kubernetes deployment (M5).
 - Collect operational logs, metrics and health information.
 - Explore AI-assisted failure classification, root cause hypotheses and remediation recommendations.
 - Evaluate the integrated platform through controlled failure and recovery experiments.
@@ -33,11 +33,11 @@ This project investigates how standardized application contracts, automated qual
 
 ## 3. Proposed Solution
 
-The proposed platform separates the application workload from the DevOps infrastructure. GitHub provides version-controlled source; Jenkins validates configuration, tests supported workloads and builds Docker images. Later milestones will introduce infrastructure provisioning, deployment and monitoring, followed by AI-assisted analysis of operational evidence.
+The proposed platform separates the application workload from the DevOps infrastructure. GitHub provides version-controlled source; Jenkins validates configuration, tests supported workloads and builds Docker images. M4 introduces local infrastructure provisioning and deployment. Later milestones introduce Kubernetes, monitoring and AI-assisted analysis of operational evidence.
 
 Both members independently implement the entire project using a shared technical design, rather than sharing one running Jenkins controller or Docker image store. The design is local-first and incremental. Each milestone establishes a working baseline before additional components are integrated. Configuration changes should be version-controlled where practical, and automated quality gates should prevent unsuitable changes from advancing.
 
-The current M3 implementation ends at a versioned image in the local Docker image store. Registry publishing, automated deployment, integrated monitoring and AI remediation are not yet implemented.
+The M3 pipeline ends at a versioned local Docker image. M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically. Registry publishing, integrated monitoring and AI remediation remain future work.
 
 ## 4. Major Features
 
@@ -52,7 +52,7 @@ The current M3 implementation ends at a versioned image in the local Docker imag
 | Buildx image generation with build-number tags and Git revision labels | Verified (M3) |
 | Parameterized CI and invalid configuration rejection | Verified within recorded experimental scope (M3); see individual evidence |
 | Controlled test failure and manual recovery | Recorded M3 experiments; see individual evidence |
-| Infrastructure automation | Planned (M4) |
+| Infrastructure automation | Implemented; individual closure tracked separately (M4) |
 | Kubernetes deployment | Planned (M5) |
 | Integrated monitoring and observability | Planned (M6) |
 | AI-powered DevOps analysis | Planned (M7) |
@@ -71,7 +71,7 @@ The current test checks HTTP 200 and the JSON status `healthy` from `/health`. I
 | Docker Desktop / Docker Engine | Linux container execution and image storage | Implemented |
 | Jenkins / Java 21 | CI orchestration | Implemented |
 | Docker Buildx / BuildKit | Application image generation | Implemented |
-| Terraform / Ansible | Infrastructure and configuration automation | Planned |
+| Terraform / Ansible | Infrastructure and configuration automation | Implemented (M4) |
 | Kubernetes | Container orchestration | Planned |
 | Prometheus / Grafana | Metrics collection and visualization | Planned |
 | AI/LLM components | Evidence analysis and troubleshooting assistance | Planned |
@@ -145,7 +145,7 @@ The root application filename is case-sensitive in the Linux CI workspace. Each 
 | Invalid image name | Configuration validation fails; later stages skipped |
 | Valid default parameters restored | Successful build with revision label |
 
-Both members supplied successful final default-parameter builds, passing local pytest results and matching image revision labels. Earlier application runtime checks established endpoint and health-check behavior. Independent runtime smoke tests of the latest CI images remain pending at this baseline. Actual build numbers, source revisions, image IDs, test timings, cleanup observations and earlier experimental outcomes are recorded in the respective [verification results](verification-results.md). Inferred experiment classifications must remain clearly identified. One member's evidence does not establish the other's results.
+Both members supplied successful final default-parameter builds, passing local pytest results and matching image revision labels. Earlier application runtime checks established endpoint and health-check behavior. Subsequent runtime verification is recorded in the individual verification results. Actual build numbers, source revisions, image IDs, test timings, cleanup observations and earlier experimental outcomes are recorded in the respective [verification results](verification-results.md). Inferred experiment classifications must remain clearly identified. One member's evidence does not establish the other's results.
 
 The build artifact is tagged `<IMAGE_NAME>:ci-<BUILD_NUMBER>` and labeled with `org.opencontainers.image.revision`. Compare the label with the checked-out source revision, not automatically with a later documentation-only commit. This establishes source traceability, not bit-for-bit reproducibility.
 
@@ -174,8 +174,8 @@ The present root Jenkins controller and writable Docker socket are suitable only
 | M0 | Repository and collaboration | Completed |
 | M1 | Project foundation and local development | Completed |
 | M2 | Docker containerization | Completed |
-| M3 | Jenkins CI/CD foundation | Technical CI verified; documentation and final PR pending |
-| M4 | Infrastructure automation | Planned |
+| M3 | Jenkins CI/CD foundation | Completed; see individual closure records |
+| M4 | Infrastructure automation | Implemented; individual closure tracked separately |
 | M5 | Kubernetes deployment | Planned |
 | M6 | Monitoring and observability | Planned |
 | M7 | AI-powered DevOps analysis | Planned |
@@ -186,7 +186,7 @@ The final demonstration should focus on a supported application's lifecycle from
 
 ### Documentation and collaboration policy
 
-Maintain the same README, architecture, project overview and Jenkins guide in both repositories. Extend common milestone guides as new components are implemented; preserve individual configurations and observed verification evidence in the two reference files. Use the same technical methodology and record genuine implementation differences explicitly. Each member validates and commits changes independently through their own feature branch and Pull Request workflow.
+Maintain the same README, architecture, project overview, Jenkins guide and infrastructure automation guide in both repositories. Extend common milestone guides as new components are implemented; preserve individual configurations and observed verification evidence in the two reference files. Use the same technical methodology and record genuine implementation differences explicitly. Each member validates and commits changes independently through their own feature branch and Pull Request workflow.
 
 ### Related documentation
 
@@ -196,3 +196,10 @@ Maintain the same README, architecture, project overview and Jenkins guide in bo
 - [Authoritative Jenkins Pipeline](../Jenkinsfile)
 - [Individual environment profile](environment-profile.md)
 - [Individual verification results](verification-results.md)
+
+
+## 11. M4 infrastructure automation
+
+M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically. The deployment uses a dedicated bridge network, a container selected from an existing local image, configurable environment and host port, and health verification. Ansible runs in non-root Ubuntu under WSL and maintains a private operational JSON file. Dynamic identity checks connect Terraform outputs to actual Docker resources. Controlled failure, recovery and reproducibility are evaluated locally; individual evidence determines which experiments have passed. This is not cloud provisioning, Kubernetes deployment or AI remediation.
+
+See [infrastructure automation](infrastructure-automation.md).

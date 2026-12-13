@@ -396,7 +396,7 @@ Compare the revision label with the checked-out Git commit, not blindly with a n
 
 ### Optional runtime smoke test (M3.10)
 
-Both members verified earlier M3.6 images at the HTTP endpoints. Independent runtime smoke tests of their final M3.8 images remain pending. Use the actual successful tag from the preceding step. Check port 5000 and container name availability first; if either is occupied, stop and resolve the conflict without deleting unrelated resources.
+Both members verified earlier M3.6 images at the HTTP endpoints. For final runtime and closure results, consult the individual verification records. Use the actual successful tag from the preceding step. Check port 5000 and container name availability first; if either is occupied, stop and resolve the conflict without deleting unrelated resources.
 
 ```powershell
 $SmokeContainer = 'ai-devops-platform-m3-smoke'
@@ -447,6 +447,11 @@ Restrict Jenkins access, maintain authentication, keep secrets out of logs and G
 
 ## 14. Milestone status
 
-M3.1–M3.8 establish the technical CI foundation. Both members have successful final default-parameter builds; consult individual evidence for the exact scope of verified experiments. M3.9 documentation is in progress; M3.10 final verification and Pull Request remain pending. The current implementation is a CI foundation, not automated production CD or AI-powered remediation.
+M3.1–M3.8 establish the technical CI foundation. Both members have successful final default-parameter builds; consult individual evidence for the exact scope of verified experiments. M3 documentation and closure are recorded in the individual verification files. The current implementation is a CI foundation, not automated production CD or AI-powered remediation.
 
 Related documentation: [README](../README.md), [architecture](architecture.md), [project overview](project-overview.md), [environment profile](environment-profile.md), [verification results](verification-results.md).
+
+
+## 15. Handoff to M4
+
+M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically. Select a successful local CI image with a nonempty revision label and compatible port-5000 health check. Record the tag, image ID and checkout revision individually. Set `app_image` in the ignored M4 `terraform.tfvars`. The M4 Docker data source resolves the tag to an image ID. Ansible checks the selected tag and deployed identity. Do not overwrite a selected tag during deployment or prune the image. No Jenkinsfile change is needed for this handoff. See [infrastructure automation](infrastructure-automation.md).

@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and customize locally.
+
+docker_host         = "npipe:////./pipe/dockerDesktopLinuxEngine"
+app_image           = "ai-devops-platform:ci-REPLACE_ME"
+network_name        = "ai-devops-m4-network"
+container_name      = "ai-devops-platform-m4"
+host_port           = 5001
+app_env             = "development"
+restart_policy      = "unless-stopped"
+health_wait_timeout = 120

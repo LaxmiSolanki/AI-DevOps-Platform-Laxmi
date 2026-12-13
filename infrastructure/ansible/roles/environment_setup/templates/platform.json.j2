@@ -1,0 +1,25 @@
+
+{
+    "project": {{ project_name | to_json }},
+    "milestone": {{ milestone_name | to_json }},
+    "infrastructure": {
+        "managed_by": "terraform",
+        "container_name": {{ platform_container_name | to_json }},
+        "network_name": {{ platform_network_name | to_json }}
+    },
+    "application": {
+        "host": {{ platform_host | to_json }},
+        "host_port": {{ platform_host_port | int }},
+        "container_port": {{ platform_container_port | int }},
+        "expected_environment": {{ platform_expected_environment | to_json }},
+        "base_url": {{ platform_base_url | to_json }},
+        "health_url": {{ platform_health_url | to_json }},
+        "expected_root_message": {{ platform_expected_root_message | to_json }}
+    },
+    "verification": {
+        "http_timeout": {{ platform_http_timeout | int }},
+        "health_retries": {{ platform_health_retries | int }},
+        "health_delay": {{ platform_health_delay | int }}
+    },
+    "configuration_managed_by": "ansible"
+}

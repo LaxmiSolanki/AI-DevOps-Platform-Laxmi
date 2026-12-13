@@ -326,3 +326,67 @@ GitHub screenshots on main show rendering of all three Mermaid definitions: sect
 Evidence: `M3.10.10_Final_Verification_Laxmi.json`, final PowerShell output, PR #8 merged screenshot, Jenkins configuration and build screenshots, and three architecture screenshots. The uploaded JSON is valid and includes the previously missing checks. The raw report is retained outside Git. The previous evidence document's download SHA256 was `D929E6B1E31CE948D1525EFE0AE27F1C35B82DE8FF3E330ED041A62CC87BB865`; this refers to the M3.10.7 version, not the present record.
 
 **Individual status:** M3 technical implementation, runtime verification, PR integration and final technical checks completed. This closure record is prepared for publication through a documentation-only PR. Publication of this record and coordination of shared milestone status are pending. Common documents retain their historical M3 status until coordinated with Upasana; no completion claim is made for her repository. Remaining scope limitations from section 9 continue to apply. Automated deployment, registry publication, production security, monitoring integration and AI remediation are not claimed.
+
+## 18. M4 technical verification (14 December 2026)
+
+M3 closure record publication is established by the subsequent main baseline `22f2aee` (PR #9). M4 work is on `feature/m4-infrastructure-automation`; no M4 commit, push or merge is established yet. This section records the supplied M4 terminal evidence, not an independent execution of the source.
+
+### Provider and image
+
+Terraform online initialization succeeded with Docker provider 3.6.2 after intermittent DNS, HTTP/2 and TLS/download failures. The exact network cause was not established. Upasana prepared an alternative offline package; Laxmi did not need to use it. Both member provider and lock SHA256 comparisons returned True. Provider hash `3B9E4FF22F166E9301649E840DACCAC7B4D1507343822E315EAA3B4BE5C82058`; lock hash `B5F55B20251E0FD11F820EE6980E060F3244C98871E09A15C3CBB8FF3396F9EB`. Terraform validate and fmt check passed. Selected CI-18 image ID `sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51`, revision `d6f02a9749d14e66e42595329dd602b42b6814f7`, Linux amd64, APP_ENV development, APP_PORT 5000, health check present. The revision is the original M3 documentation build, not current HEAD.
+
+### Full infrastructure reproducibility
+
+Pre-destruction snapshot differences: 0. Destruction scope verified; log capture exit 0. Saved destroy plan removed exactly one container and one network; exit 0. State list empty, image retained, Jenkins running, application unavailable as expected. Initial recreation was cancelled at the interactive approval prompt (exit 3); subsequent recreation succeeded with explicit APPLY. Stale preliminary evidence was replaced with fresh evidence and matching identities.
+
+| Property | Before | After | Result |
+|---|---|---|---|
+| Container ID | ad7d4880588f | ab826dc309e4 | Changed, passed |
+| Network ID | 8e19328b0432 | 0bb7f33f8545 | Changed, passed |
+| Image ID | c8fb6612792c | c8fb6612792c | Preserved |
+| Jenkins ID | adc659b76154 | adc659b76154 | Preserved |
+| Config SHA256 | f29c6be85ed0… | Same | Preserved |
+| Config modification timestamp | 2026-12-13 18:27:28.062035083 +0000 | Same | Preserved |
+| Config mode | 600 | 600 | Preserved |
+| Export SHA256 | 9865F9177141… | 62FDD5A32ACD… | Changed, passed |
+| Lock SHA256 | B5F55B20251E… | Same | Preserved |
+
+All 9/9 comparisons passed. Full recreated container ID `ab826dc309e40d40dbf9b90b7361b431b27d83d44e397cb8305e3390a4339325`; network ID `0bb7f33f8545a103e496ae4f6a258b2d8b7b6e354c0310028a8fbde1f8e91815`.
+
+| Protected resource | Before | After destruction | After recreation | Preserved |
+|---|---:|---:|---:|---|
+| Containers | 9 | 9 | 9 | True |
+| Networks | 5 | 5 | 5 | True |
+| Volumes | 8 | 8 | 8 | True |
+| Images | 17 | 17 | 17 | True |
+
+### Integrated deployment and health
+
+| Check | Observed |
+|---|---|
+| Recreation exit | 0 |
+| Terraform apply | 2 added, 0 changed, 0 destroyed |
+| Exported variables | 14 |
+| New container/network IDs in export | True / True |
+| Original image ID retained / identity check enabled | True / True |
+| Ansible recap | ok=38 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0 |
+| Fresh log IDs and copied log hash | Verified |
+| Terraform state | data.docker_image.application, docker_container.application, docker_network.platform_network |
+| Final plan | No changes, exit 0 |
+| Docker health / restart | healthy / unless-stopped |
+| Home response | AI DevOps Platform is running |
+| HTTP health | development, healthy |
+| Directory/file mode | 700/600, ubuntu |
+| Running containers | Jenkins and M4 app |
+| Regression | 1 passed in 0.31s |
+| Git diff --check | No output |
+
+### Local evidence
+
+Eight files were listed under ignored `infrastructure/evidence/`: `m4-reproducibility-baseline.json`, `m4-reproducibility-before.tfstate`, `m4-reproducibility-container-before.log`, `m4-reproducibility-other-resources-before.json`, `m4-reproducibility-other-resources-after-destroy.json`, `m4-reproducibility-other-resources-after-recreation.json`, `m4-reproducibility-recreation.log`, and `m4-reproducibility-comparison.json`. The saved comparison reported destruction/recreation exit 0, nine snapshot checks, four protected inventory groups. State, backup, tfvars, plans and evidence ignore checks passed. Keep raw evidence private.
+
+Earlier parameter, outage and drift experiments have been reported in the project workflow, and corresponding saved plans were listed; their detailed outcomes are not reconstructed from filenames. The full reproducibility run above is directly supported by the supplied logs. Do not claim independent verification of every earlier experiment without its original evidence.
+
+### Documentation collection and remaining closure
+
+The source review package contained 38 files, 38 matching copied hashes, zero potentially unsafe filenames under the collection filter, and a 65,772-byte ZIP. The source review confirmed actual Terraform, Ansible and script structure. Individual documentation adoption, cross-member common file comparison, final staged review, M4 commit, push, PR, merge and synchronization remain pending. Do not count another member's results as this member's evidence. See [M4 guide](infrastructure-automation.md).
