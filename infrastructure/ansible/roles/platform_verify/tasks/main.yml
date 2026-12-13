@@ -1,0 +1,243 @@
+
+---
+- name: Display verification environment
+  ansible.builtin.debug:
+    msg:
+      - "Project: {{ project_name }}"
+      - "Milestone: {{ milestone_name }}"
+      - "Operating system: {{ ansible_facts['distribution'] }}"
+      - "Linux user: {{ ansible_facts['user_id'] }}"
+
+- name: Verify Docker Engine connectivity
+  ansible.builtin.command:
+    argv:
+      - docker
+      - info
+      - --format
+      - !unsafe "{{.OSType}}"
+  register: docker_info
+  changed_when: false
+
+- name: Confirm Linux Docker Engine
+  ansible.builtin.assert:
+    that:
+      - docker_info.stdout | trim == 'linux'
+    success_msg: Linux Docker Engine connectivity verified.
+
+- name: Inspect application container
+  ansible.builtin.command:
+    argv:
+      - docker
+      - container
+      - inspect
+      - "{{ platform_container_name }}"
+  register: container_inspect
+  changed_when: false
+
+- name: Parse application container metadata
+  ansible.builtin.set_fact:
+    platform_container: "{{ container_inspect.stdout | from_json | first }}"
+
+- name: Verify application container status
+  ansible.builtin.assert:
+    that:
+      - platform_container.State.Running | bool
+      - platform_container.State.Status == 'running'
+      - platform_container.State.Health is defined
+    success_msg: Application container is running.
+    fail_msg: Application container is not running correctly.
+
+- name: Verify application management labels
+  ansible.builtin.assert:
+    that:
+      - platform_container.Config.Labels.project == project_name
+      - platform_container.Config.Labels.milestone == milestone_name
+      - platform_container.Config.Labels['managed-by'] == platform_expected_managed_by
+    success_msg: Terraform management labels verified.
+    fail_msg: Application management labels do not match.
+
+- name: Verify runtime environment and restart policy
+  ansible.builtin.assert:
+    that:
+      - ('APP_ENV=' ~ platform_expected_environment) in platform_container.Config.Env
+      - ('APP_PORT=' ~ (platform_container_port | string)) in platform_container.Config.Env
+      - platform_container.HostConfig.RestartPolicy.Name == platform_expected_restart_policy
+    success_msg: Runtime environment and restart policy verified.
+    fail_msg: Runtime configuration does not match expected values.
+
+- name: Inspect deployed application image
+  ansible.builtin.command:
+    argv:
+      - docker
+      - image
+      - inspect
+      - "{{ platform_container.Image }}"
+  register: image_inspect
+  changed_when: false
+
+- name: Parse application image metadata
+  ansible.builtin.set_fact:
+    platform_image: "{{ image_inspect.stdout | from_json | first }}"
+
+- name: Verify deployed image identity
+  ansible.builtin.assert:
+    that:
+      - platform_container.Image == platform_image.Id
+    success_msg: Container image identity verified.
+
+- name: Verify Git revision traceability
+  ansible.builtin.assert:
+    that:
+      - platform_image.Config.Labels['org.opencontainers.image.revision'] is defined
+      - platform_container.Config.Labels['org.opencontainers.image.revision'] is defined
+      - platform_image.Config.Labels['org.opencontainers.image.revision'] | length > 0
+      - platform_container.Config.Labels['org.opencontainers.image.revision'] == platform_image.Config.Labels['org.opencontainers.image.revision']
+    success_msg: Application Git revision traceability verified.
+  when: platform_require_git_revision | bool
+
+- name: Inspect application network
+  ansible.builtin.command:
+    argv:
+      - docker
+      - network
+      - inspect
+      - "{{ platform_network_name }}"
+  register: network_inspect
+  changed_when: false
+
+- name: Parse application network metadata
+  ansible.builtin.set_fact:
+    platform_network: "{{ network_inspect.stdout | from_json | first }}"
+
+- name: Verify network configuration and membership
+  ansible.builtin.assert:
+    that:
+      - platform_network.Driver == 'bridge'
+      - platform_network.Scope == 'local'
+      - platform_network_name in platform_container.NetworkSettings.Networks
+      - platform_container.Id in platform_network.Containers
+      - platform_container.NetworkSettings.Networks[platform_network_name].NetworkID == platform_network.Id
+    success_msg: Docker network identity and membership verified.
+
+- name: Extract published application port bindings
+  ansible.builtin.set_fact:
+    platform_port_bindings: "{{ platform_container.NetworkSettings.Ports[(platform_container_port | string) ~ '/tcp'] | default([], true) }}"
+
+- name: Verify published application port
+  ansible.builtin.assert:
+    that:
+      - platform_port_bindings | length == 1
+      - platform_port_bindings[0].HostIp == platform_host
+      - platform_port_bindings[0].HostPort == (platform_host_port | string)
+    success_msg: Local application port binding verified.
+
+- name: Wait for healthy application container
+  ansible.builtin.command:
+    argv:
+      - docker
+      - container
+      - inspect
+      - --format
+      - !unsafe "{{.State.Health.Status}}"
+      - "{{ platform_container_name }}"
+  register: docker_health
+  changed_when: false
+  until: docker_health.stdout | trim == platform_expected_health_status
+  retries: "{{ platform_health_retries | int }}"
+  delay: "{{ platform_health_delay | int }}"
+
+- name: Verify application home endpoint
+  ansible.builtin.uri:
+    url: "{{ platform_base_url }}"
+    method: GET
+    status_code: 200
+    return_content: true
+    timeout: "{{ platform_http_timeout | int }}"
+    use_proxy: false
+  register: root_response
+  changed_when: false
+
+- name: Validate application home response
+  ansible.builtin.assert:
+    that:
+      - root_response.content | trim == platform_expected_root_message
+    success_msg: Application home endpoint verified.
+
+- name: Wait for application health endpoint
+  ansible.builtin.uri:
+    url: "{{ platform_health_url }}"
+    method: GET
+    status_code: 200
+    return_content: true
+    timeout: "{{ platform_http_timeout | int }}"
+    use_proxy: false
+  register: health_response
+  changed_when: false
+  until: >-
+    (health_response.status | default(0)) == 200 and
+    (health_response.json | default({})).get('status', '') == platform_expected_health_status
+  retries: "{{ platform_health_retries | int }}"
+  delay: "{{ platform_health_delay | int }}"
+
+- name: Validate application health and environment
+  ansible.builtin.assert:
+    that:
+      - health_response.json.status == platform_expected_health_status
+      - health_response.json.environment == platform_expected_environment
+    success_msg: Application health and environment verified.
+
+- name: Validate expected Terraform identity variables
+  ansible.builtin.assert:
+    that:
+      - platform_expected_image_tag | length > 0
+      - platform_expected_image_id | length > 0
+      - platform_expected_container_id | length > 0
+      - platform_expected_network_id | length > 0
+    success_msg: Required Terraform identity variables are available.
+  when: platform_verify_terraform_identity | bool
+
+- name: Inspect Terraform-selected application image tag
+  ansible.builtin.command:
+    argv:
+      - docker
+      - image
+      - inspect
+      - "{{ platform_expected_image_tag }}"
+  register: terraform_selected_image_inspect
+  changed_when: false
+  when: platform_verify_terraform_identity | bool
+
+- name: Parse Terraform-selected image metadata
+  ansible.builtin.set_fact:
+    terraform_selected_image: "{{ terraform_selected_image_inspect.stdout | from_json | first }}"
+  when: platform_verify_terraform_identity | bool
+
+- name: Verify Docker resource identities against Terraform outputs
+  ansible.builtin.assert:
+    that:
+      - platform_container.Id == platform_expected_container_id
+      - platform_network.Id == platform_expected_network_id
+      - platform_container.Image == platform_expected_image_id
+      - platform_image.Id == platform_expected_image_id
+      - terraform_selected_image.Id == platform_expected_image_id
+    success_msg: Container, network and image identities match Terraform outputs.
+    fail_msg: Docker resource identity does not match Terraform outputs.
+  when: platform_verify_terraform_identity | bool
+
+- name: Display platform verification summary
+  ansible.builtin.debug:
+    msg:
+      - "Project: {{ project_name }}"
+      - "Container: {{ platform_container_name }}"
+      - "Container ID: {{ platform_container.Id }}"
+      - "Image ID: {{ platform_image.Id }}"
+      - "Git revision: {{ platform_image.Config.Labels['org.opencontainers.image.revision'] | default('unavailable') }}"
+      - "Network: {{ platform_network_name }}"
+      - "Network ID: {{ platform_network.Id }}"
+      - "Application URL: {{ platform_base_url }}"
+      - "Published port: {{ platform_host }}:{{ platform_host_port }}"
+      - "Restart policy: {{ platform_container.HostConfig.RestartPolicy.Name }}"
+      - "Docker health: {{ docker_health.stdout | trim }}"
+      - "HTTP health: {{ health_response.json.status }}"
+      - "Environment: {{ health_response.json.environment }}"
+      - Platform verification completed successfully.

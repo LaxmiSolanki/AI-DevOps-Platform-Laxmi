@@ -1,0 +1,7 @@
+---
+- name: Verify deployed platform
+  hosts: local_platform
+  gather_facts: true
+  become: false
+  roles:
+    - platform_verify

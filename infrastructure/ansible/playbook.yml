@@ -1,0 +1,13 @@
+
+---
+- name: Prepare and verify AI DevOps Platform
+  hosts: local_platform
+  gather_facts: true
+  become: false
+  roles:
+    - role: environment_setup
+      tags:
+        - setup
+    - role: platform_verify
+      tags:
+        - verify

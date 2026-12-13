@@ -1,0 +1,81 @@
+
+---
+- name: Verify supported control environment
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == 'Linux'
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['user_id'] != 'root'
+    success_msg: Supported Linux control environment verified.
+    fail_msg: Run Ansible as a regular Ubuntu user.
+
+- name: Verify operational configuration values
+  ansible.builtin.assert:
+    that:
+      - platform_host_port | int >= 1024
+      - platform_host_port | int <= 65535
+      - platform_container_port | int == 5000
+      - platform_expected_environment in ['development', 'testing']
+      - platform_host == '127.0.0.1'
+    success_msg: Operational configuration values are valid.
+
+- name: Create private operational configuration directory
+  ansible.builtin.file:
+    path: "{{ platform_config_dir }}"
+    state: directory
+    mode: "{{ platform_config_directory_mode }}"
+
+- name: Generate operational platform configuration
+  ansible.builtin.template:
+    src: platform.json.j2
+    dest: "{{ platform_config_file }}"
+    mode: "{{ platform_config_file_mode }}"
+    validate: /usr/bin/python3 -m json.tool %s
+
+- name: Inspect generated configuration file
+  ansible.builtin.stat:
+    path: "{{ platform_config_file }}"
+  register: platform_config_stat
+
+- name: Verify generated configuration properties
+  ansible.builtin.assert:
+    that:
+      - platform_config_stat.stat.exists
+      - platform_config_stat.stat.isreg
+      - platform_config_stat.stat.pw_name == ansible_facts['user_id']
+      - platform_config_stat.stat.mode == platform_config_file_mode
+    success_msg: Configuration file ownership and permissions verified.
+
+- name: Read generated configuration
+  ansible.builtin.slurp:
+    src: "{{ platform_config_file }}"
+  register: platform_config_raw
+
+- name: Parse generated JSON configuration
+  ansible.builtin.set_fact:
+    platform_generated_config: >-
+      {{ platform_config_raw.content | b64decode | from_json }}
+
+- name: Verify generated configuration content
+  ansible.builtin.assert:
+    that:
+      - platform_generated_config.project == project_name
+      - platform_generated_config.milestone == milestone_name
+      - platform_generated_config.infrastructure.managed_by == 'terraform'
+      - platform_generated_config.infrastructure.container_name == platform_container_name
+      - platform_generated_config.infrastructure.network_name == platform_network_name
+      - platform_generated_config.application.host_port == (platform_host_port | int)
+      - platform_generated_config.application.expected_environment == platform_expected_environment
+      - platform_generated_config.application.health_url == platform_health_url
+      - platform_generated_config.configuration_managed_by == 'ansible'
+    fail_msg: Generated operational configuration does not match expected values.
+    success_msg: Generated operational configuration verified.
+
+- name: Display environment setup summary
+  ansible.builtin.debug:
+    msg:
+      - "Configuration directory: {{ platform_config_dir }}"
+      - "Configuration file: {{ platform_config_file }}"
+      - "Configuration owner: {{ ansible_facts['user_id'] }}"
+      - "Configuration permissions: {{ platform_config_file_mode }}"
+      - Environment setup completed successfully.

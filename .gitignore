@@ -118,3 +118,51 @@ htmlcov/
 # Local project files
 # ================================
 *.local
+
+# ========================================
+# M4 - Infrastructure Automation
+# ========================================
+
+# Terraform generated directories
+**/.terraform/
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+
+# Terraform local variable files
+*.tfvars
+*.tfvars.json
+
+# Terraform saved plans
+*.tfplan
+tfplan
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Terraform local override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Ansible temporary files
+*.retry
+**/.ansible/
+
+# Ansible local configuration
+inventory.local.yml
+inventory.local.yaml
+vars.local.yml
+vars.local.yaml
+
+# Ansible vault password files
+.vault_pass
+.vault-password
+vault-password.txt
+vault_password.txt
+
+# Infrastructure local evidence
+infrastructure/evidence/

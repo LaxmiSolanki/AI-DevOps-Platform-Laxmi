@@ -274,7 +274,7 @@ Git:        main synchronized and clean
 
 ## Milestone 3 --- Jenkins CI/CD
 
-**Status: Technical implementation verified; documentation and final Pull Request in progress.**
+**Status: Completed; consult individual closure records.**
 
 - Containerized Jenkins with Docker CLI and Buildx, persistent `jenkins_home` volume and host Docker socket access.
 - GitHub Pipeline job using the version-controlled `Jenkinsfile`.
@@ -287,6 +287,12 @@ Both implementations have successful default-parameter builds with all five stag
 See [Jenkins CI/CD guide](docs/jenkins-cicd.md) for setup, commands, final Pipeline code and experimental evidence.
 
 ------------------------------------------------------------------------
+
+## Milestone 4 --- Infrastructure Automation
+
+M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically.
+
+See [M4 infrastructure automation guide](docs/infrastructure-automation.md) for prerequisites, setup, safety and verification.
 
 # 4. Project Architecture
 
@@ -445,8 +451,14 @@ project-root/
 │   ├── architecture.md
 │   ├── project-overview.md
 │   ├── jenkins-cicd.md
+│   ├── infrastructure-automation.md
 │   ├── environment-profile.md
 │   └── verification-results.md
+│
+├── infrastructure/
+│   ├── terraform/
+│   ├── ansible/
+│   └── scripts/
 │
 ├── jenkins/
 │   └── Dockerfile
@@ -1111,6 +1123,22 @@ git rev-parse HEAD
 
 Compare the image revision with the commit checked out by Jenkins (which should match local HEAD when building the same revision). Full setup and usage are in [the Jenkins guide](docs/jenkins-cicd.md).
 
+## Local infrastructure deployment (M4)
+
+After configuring local `terraform.tfvars`, installing the locked provider and preparing Ubuntu/Ansible as described in [M4 infrastructure automation guide](docs/infrastructure-automation.md), run from the project root:
+
+```powershell
+.\infrastructure\scripts\deploy-platform.ps1 -WslDistribution Ubuntu -PlanOnly
+```
+
+Review the plan, then run separately:
+
+```powershell
+.\infrastructure\scripts\deploy-platform.ps1 -WslDistribution Ubuntu
+```
+
+If prompted, type `APPLY` only after reviewing the plan. Default application URL: `http://127.0.0.1:5001`. Preserve existing Docker resources.
+
 # 18. Automated Testing
 
 The project uses `pytest` for automated testing.
@@ -1506,7 +1534,7 @@ Completed work:
 
 ## M3 --- Jenkins CI/CD
 
-**Status: Technical implementation verified; documentation and final Pull Request in progress.**
+**Status: Completed; consult individual closure records.**
 
 Completed technical work:
 
@@ -1516,19 +1544,20 @@ Completed technical work:
 - Intentional test failure and recovery verification.
 - Controlled parameters, validation, alternative builds and invalid-input rejection.
 
-Remaining: documentation review, final verification and Pull Request/merge workflow. The current CI implementation produces local Docker images; automated deployment and registry publishing are not implemented. See [M3 guide](docs/jenkins-cicd.md).
+M3 closure is recorded in the individual verification files. The current CI implementation produces local Docker images; Jenkins-triggered deployment and registry publishing are not implemented; M4 provides separately initiated local deployment. See [M3 guide](docs/jenkins-cicd.md).
 
 ------------------------------------------------------------------------
 
 ## M4 --- Infrastructure Automation
 
-Planned work:
+**Status:** Implementation available; individual verification and milestone closure tracked separately.
 
--   Infrastructure definition
--   Terraform configuration
--   Ansible configuration where appropriate
--   Automated environment setup
--   Separation of application configuration from platform infrastructure
+- Terraform provisions a dedicated Docker bridge network and container from an existing local CI image.
+- Ansible generates private operational configuration and validates resource identities and health.
+- PowerShell integrates planning, approval, deployment, export, verification and convergence.
+- Controlled recovery and reproducibility checks are recorded individually.
+
+See [M4 infrastructure automation guide](docs/infrastructure-automation.md).
 
 ------------------------------------------------------------------------
 
@@ -1739,9 +1768,13 @@ HTTP 200
 | Invalid image name | Configuration validation fails; later stages skipped |
 | Restored default parameters | Successful build with revision label |
 
-Both members have supplied successful final default-parameter builds and local pytest results. The individual [verification results](docs/verification-results.md) record build numbers, observed outcomes, image IDs, source revisions and any inferred experiment classifications. The latest CI images still require independent runtime smoke tests. The earlier M2 state above is historical, not a claim that the application container is currently running.
+Both members have supplied successful final default-parameter builds and local pytest results. The individual [verification results](docs/verification-results.md) record build numbers, observed outcomes, image IDs, source revisions and any inferred experiment classifications. Subsequent runtime smoke tests and closure are recorded individually. The earlier M2 state above is historical, not a claim that the application container is currently running.
 
 ------------------------------------------------------------------------
+
+### M4 verification criteria
+
+Successful deployment, Docker and HTTP health, matching Terraform/Ansible identities, no-change Terraform plan, protected unrelated inventories, and reproducibility evidence. See individual verification records for observed results.
 
 # 28. Milestone Summary
 
@@ -1749,8 +1782,8 @@ Both members have supplied successful final default-parameter builds and local p
 M0  GitHub Repository & Collaboration       Completed
 M1  Project Foundation & Local Development  Completed
 M2  Docker Containerization                 Completed
-M3  Jenkins CI/CD                           In progress (technical CI verified)
-M4  Infrastructure Automation               Planned
+M3  Jenkins CI/CD                           Completed
+M4  Infrastructure Automation               Implemented; closure tracked individually
 M5  Kubernetes Deployment                   Planned
 M6  Monitoring & Observability              Planned
 M7  AI-Powered DevOps Analysis              Planned

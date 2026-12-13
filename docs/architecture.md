@@ -2,7 +2,7 @@
 
 **Shared documentation:** Maintained identically in both group repositories.
 
-**Implementation baseline:** M3 CI technical scope, verified 12 December 2026. Individual source revisions, environment settings and experimental evidence are recorded in [environment profile](environment-profile.md) and [verification results](verification-results.md). Documentation and final verification/merge are tracked separately for each repository. The tracked implementation files are authoritative.
+**Implementation baseline:** M4 local infrastructure automation, documentation baseline 14 December 2026. Individual source revisions, environment settings and experimental evidence are recorded in [environment profile](environment-profile.md) and [verification results](verification-results.md). Documentation and final verification/merge are tracked separately for each repository. The tracked implementation files are authoritative.
 
 ## 1. Purpose and scope
 
@@ -133,7 +133,7 @@ The application image tag is `<IMAGE_NAME>:ci-<BUILD_NUMBER>`. The OCI label `or
 | Invalid image name | Validation fails before tests or packaging |
 | Valid defaults restored | Successful local image build with revision label |
 
-Both members supplied successful final default-parameter builds and passing local health tests. The final image revision labels match their respective checked-out commits. Earlier application runtime checks established endpoint and health-check behavior; independent runtime smoke tests of the latest CI images remain pending at this baseline. See [verification results](verification-results.md) for actual image tags, IDs, timings, cleanup observations, preserved image inventories and any inferred experiment classifications. Do not treat one repository's evidence as proof of the other's results.
+Both members supplied successful final default-parameter builds and passing local health tests. The final image revision labels match their respective checked-out commits. Earlier application runtime checks established endpoint and health-check behavior; subsequent runtime verification is recorded in the individual verification results. See [verification results](verification-results.md) for actual image tags, IDs, timings, cleanup observations, preserved image inventories and any inferred experiment classifications. Do not treat one repository's evidence as proof of the other's results.
 
 The configuration and test gates prevent subsequent packaging when validation or tests fail. Recovery follows manual restoration of correct source or valid input parameters; consult individual verification records for the observed experiments. Automatic remediation is not implemented.
 
@@ -157,7 +157,7 @@ The following diagram is the planned direction, not a claim of implemented integ
 flowchart TD
     A[Application source and deployment contract] --> B[CI: Jenkins tests and image build]
     B --> C[Planned artifact registry and deployment automation]
-    D[Planned Terraform and Ansible infrastructure] --> E[Planned Kubernetes environment]
+    D[Future Kubernetes infrastructure integration] --> E[Planned Kubernetes environment]
     C --> E
     E --> F[Running application]
     F --> G[Planned logs metrics and health collection]
@@ -167,13 +167,13 @@ flowchart TD
     J --> E
 ```
 
-Text equivalent: CI → planned registry and deployment automation → Kubernetes → application → operational evidence → AI-assisted analysis → validated recovery. Terraform and Ansible are planned infrastructure inputs.
+Text equivalent: CI → planned registry and deployment automation → Kubernetes → application → operational evidence → AI-assisted analysis → validated recovery. M4 implements Terraform and Ansible for local Docker infrastructure; their Kubernetes integration remains planned.
 
 | Milestone | Architectural responsibility | Current status |
 |---|---|---|
 | M0–M2 | Repository, reference workload, tests and containerization | Completed |
-| M3 | Jenkins CI, quality gates and local image generation | Technical scope verified; documentation and final PR pending |
-| M4 | Infrastructure automation | Planned |
+| M3 | Jenkins CI, quality gates and local image generation | Completed; see individual closure records |
+| M4 | Infrastructure automation | Implemented; individual closure tracked separately |
 | M5 | Kubernetes deployment | Planned |
 | M6 | Integrated monitoring and observability | Planned |
 | M7 | AI-powered analysis | Planned |
@@ -192,3 +192,24 @@ The platform should remain modular and local-first. The two independent installa
 - Application image definition: root `Dockerfile` or `dockerfile`, as tracked in the current repository.
 - [Individual environment profile](environment-profile.md)
 - [Individual verification results](verification-results.md)
+
+
+## 11. Implemented M4 architecture
+
+M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically.
+
+```mermaid
+flowchart TD
+    A[Local Jenkins image] --> B[Terraform plan and approval]
+    B --> C[Docker network and container]
+    C --> D[Terraform outputs]
+    D --> E[PowerShell JSON export]
+    E --> F[Ansible in Ubuntu WSL]
+    F --> G[Private operational JSON]
+    F --> H[Docker and HTTP verification]
+    H --> I[Final Terraform convergence]
+```
+
+Terraform owns resource lifecycle; Ansible owns the private operational JSON and performs read-only Docker inspection and HTTP checks. The Windows orchestrator converts the repository path to WSL form, validates both Linux Docker connections, and invokes the exporter and Bash runner. The runner validates 14 variables, checks playbook syntax, and captures the execution log. The existing image is read by tag and deployed by image ID. No image resource is managed or deleted by Terraform. The loopback binding protects the local application from ordinary external access; both Windows and Ubuntu must be able to reach the endpoint. WSL networking is environment-dependent.
+
+See [infrastructure automation](infrastructure-automation.md).

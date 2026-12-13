@@ -132,3 +132,39 @@ docker ps --filter 'name=jenkins'
 - [Architecture](architecture.md)
 - [Jenkins guide](jenkins-cicd.md)
 - [Individual verification results](verification-results.md)
+
+## 8. M4 environment update (14 December 2026)
+
+The earlier M3 version table remains a historical record. M4 observed versions:
+
+| Item | Actual value |
+|---|---|
+| Windows build | 10.0.19045.6466 |
+| Terraform | 1.14.8, windows_amd64 |
+| Docker provider | 3.6.2 |
+| Docker Desktop | 4.102.0 (247973) |
+| Docker client and engine | 29.10.1, API 1.57 |
+| Docker context | desktop-linux |
+| Docker endpoint | npipe:////./pipe/dockerDesktopLinuxEngine |
+| WSL | 3.0.3.0, kernel 6.18.54.1-1 |
+| Ubuntu distribution | Ubuntu 24.04.1 LTS, WSL 2 |
+| Ubuntu user | ubuntu |
+| Ubuntu Python | 3.12.3 |
+| Ansible Core | 2.20.12 via pipx |
+| Jinja / PyYAML | 3.1.6 / 6.0.4 |
+| Windows Python / pytest | 3.13.13 / 9.1.1 |
+| M4 branch | feature/m4-infrastructure-automation |
+| M4 base | 22f2aee (M3 closure documentation PR #9) |
+| Application image | ai-devops-platform:ci-18 |
+| Image ID | sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51 |
+| Git revision | d6f02a9749d14e66e42595329dd602b42b6814f7 |
+| Network | ai-devops-m4-network |
+| Container | ai-devops-platform-m4 |
+| Application URL | http://127.0.0.1:5001 |
+| Container port / environment | 5000 / development |
+| Restart policy | unless-stopped |
+| Health wait timeout | 120 seconds |
+| Operational directory | /home/ubuntu/.ai-devops-platform/m4 (0700) |
+| Operational file | platform.json (0600, ubuntu) |
+
+Both Ubuntu and docker-desktop distributions were running under WSL 2. The Ansible version command outside the project reported no active config; the runner explicitly sets the repository config. The DSA cryptography deprecation warning was nonfatal. Online Terraform initialization ultimately succeeded; the prepared offline mirror was not needed. Do not copy these values into the other member's profile. See [M4 guide](infrastructure-automation.md).
