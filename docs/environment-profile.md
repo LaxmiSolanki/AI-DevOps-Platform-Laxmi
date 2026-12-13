@@ -1,0 +1,134 @@
+# Individual Environment Profile — Laxmi Solanki
+
+**Baseline:** 12 December 2026, M3.9.6. This is an individual record, not shared configuration for the other member. Update it when the environment changes; retain historical evidence in [verification results](verification-results.md).
+
+## 1. Repository and development environment
+
+| Item | Actual configuration |
+|---|---|
+| Member | Laxmi Solanki |
+| Repository | AI-DevOps-Platform-Laxmi |
+| Git remote (`origin`) | https://github.com/LaxmiSolanki/AI-DevOps-Platform-Laxmi.git |
+| Project root | `D:\_Sem_9\Project\AI-DevOps-Platform-Laxmi` |
+| Operating environment | Windows, PowerShell, VS Code, Linux Docker containers |
+| M3 feature branch | `feature/m3-jenkins-cicd` |
+| Virtual environment | `venv` |
+| Local Python | 3.13.13 |
+| Local pytest | 9.1.1 |
+| CI Git | 2.47.3 |
+| Application Dockerfile | `Dockerfile` (case-sensitive in Linux) |
+| Jenkins image definition | `jenkins/Dockerfile` |
+| Pipeline definition | `Jenkinsfile` |
+
+## 2. Docker and Jenkins versions
+
+| Component | Observed version |
+|---|---|
+| Docker Desktop | 4.95.0 (242831) |
+| Host Docker client / engine | 29.8.2 |
+| Host context | `desktop-linux` |
+| Engine architecture | linux/amd64 |
+| BuildKit | v0.33.1 (`default` and `desktop-linux` builders running) |
+| Jenkins | 2.568.3 |
+| Java | Eclipse Temurin 21.0.12.1 LTS |
+| Jenkins Docker CLI | 26.1.5+dfsg1 |
+| Jenkins Buildx | 0.13.1+ds1 |
+| CI Python (build 17) | 3.13.18 |
+| CI pytest (build 17) | 9.2.0 |
+| CI Flask (build 17) | 3.1.3 |
+| CI python-dotenv (build 17) | 1.2.4 |
+
+Dependency versions in the CI row are observed installed versions, not pinned requirements. Mutable image tags and unpinned packages can change later builds.
+
+## 3. Jenkins runtime configuration
+
+| Item | Actual configuration |
+|---|---|
+| Container name | `jenkins` |
+| Container ID (short) | `adc659b76154` |
+| Custom image | `ai-devops-jenkins:lts-jdk21-buildx` |
+| Image ID (short) | `33419643e2f1` |
+| Image size (reported) | 942 MB |
+| Previous image | `ai-devops-jenkins:lts-jdk21-docker` (`99548f0416e2`, 856 MB) |
+| Web URL | http://localhost:8080 |
+| Web port mapping | Host 8080 → container 8080 |
+| Agent port mapping | Host 50000 → container 50000 |
+| Bind address | All host interfaces (IPv4 and IPv6 shown) |
+| Restart policy | `unless-stopped` |
+| Effective execution user | root (uid 0, gid 0) |
+| Persistent volume | `jenkins_home` |
+| Volume destination | `/var/jenkins_home` (read/write) |
+| Volume driver | local |
+| Volume creation timestamp | 2026-09-25T13:55:52Z |
+| Socket source reported by inspect | `/run/host-services/docker.proxy.sock` |
+| Socket destination | `/var/run/docker.sock` (read/write) |
+| Job name | `ai-devops-platform-ci` |
+| Workspace | `/var/jenkins_home/workspace/ai-devops-platform-ci` |
+| SCM | Git, origin repository above |
+| Branch | `feature/m3-jenkins-cicd` |
+| Script path | `Jenkinsfile` |
+| Trigger verified | Manual build request |
+
+The Docker socket source is the resolved Desktop proxy path reported by inspection, not a Windows filesystem path to copy into a setup command. Jenkins uses the host Docker engine, not a nested daemon. Preserve the existing Jenkins home and stopped older controller; do not run two controllers against the same volume. A complete backup/restore demonstration is not established by the available Laxmi evidence. Do not assume the other member's backup applies here.
+
+## 4. Application and CI contract
+
+| Setting | Value |
+|---|---|
+| Reference workload | Flask (`app/main.py`) |
+| Home endpoint | `GET /` |
+| Health endpoint | `GET /health` |
+| Container base image | `python:3.13-slim` |
+| Runtime APP_ENV | `development` by default |
+| Runtime APP_PORT | `5000` by default |
+| Health-check target | `http://localhost:5000/health` |
+| Test inputs | `app/`, `tests/`, `requirements.txt`, `pytest.ini` |
+| Test assertion | HTTP 200 and JSON `status` equal to `healthy` |
+| Dependency declaration | Flask, pytest, python-dotenv (unpinned) |
+
+| Jenkins parameter | Default | Supported choices/scope |
+|---|---|---|
+| TEST_IMAGE | `python:3.13-slim` | Python 3.13 or 3.12 slim |
+| IMAGE_NAME | `ai-devops-platform` | Restricted local image name |
+| DOCKERFILE_PATH | `Dockerfile` | Existing relative file resolving within workspace |
+| APP_ENV | `development` | `development` or `testing` |
+
+The environment parameter affects the temporary test container, not the final image runtime defaults. The selected test image does not alter the application base image. The test does not assert the returned environment field. Python 3.12 and alternate Dockerfile selection have not been independently verified.
+
+## 5. Read-only environment verification
+
+Run from the project root when refreshing this record. These commands do not install or rebuild anything.
+
+```powershell
+git remote -v
+git status
+python --version
+python -m pytest --version
+docker version
+docker buildx ls
+docker exec jenkins java -jar /usr/share/jenkins/jenkins.war --version
+docker exec jenkins java -version
+docker exec jenkins docker --version
+docker exec jenkins docker buildx version
+docker exec jenkins id
+docker inspect jenkins --format '{{json .Mounts}}'
+docker inspect jenkins --format '{{json .HostConfig.PortBindings}}'
+docker inspect jenkins --format '{{json .HostConfig.RestartPolicy}}'
+docker ps --filter 'name=jenkins'
+```
+
+## 6. Security and maintenance boundaries
+
+- Root Jenkins with a writable Docker socket is a trusted academic lab setup, not production isolation. Restrict access to trusted users and networks.
+- Current published ports are not loopback-only. A local-only binding is a proposed fresh-install improvement; do not replace the working controller solely to match the guide.
+- Do not commit `.env`, credentials, Jenkins home archives or private logs. The example environment file is non-secret.
+- Keep M2 and M3 images and unrelated containers intact. Do not prune resources during documentation work.
+- Record subsequent tool upgrades, configuration changes and independently verified backup/restore details here.
+
+## 7. Related documentation
+
+- [Common README](../README.md)
+- [Project overview](project-overview.md)
+- [Architecture](architecture.md)
+- [Jenkins guide](jenkins-cicd.md)
+- [Individual verification results](verification-results.md)

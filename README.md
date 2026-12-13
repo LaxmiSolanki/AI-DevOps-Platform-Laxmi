@@ -10,6 +10,8 @@ AI-assisted troubleshooting** into a single platform.
 
 ------------------------------------------------------------------------
 
+**Shared documentation:** This README is maintained identically in both group repositories. Use [environment profile](docs/environment-profile.md) for local settings and [verification results](docs/verification-results.md) for individual evidence. These two files are introduced in M3.9.6. The tracked source files in each repository are authoritative.
+
 ## 1. Project Overview
 
 Modern applications require continuous development, testing, deployment,
@@ -270,6 +272,22 @@ Git:        main synchronized and clean
 
 ------------------------------------------------------------------------
 
+## Milestone 3 --- Jenkins CI/CD
+
+**Status: Technical implementation verified; documentation and final Pull Request in progress.**
+
+- Containerized Jenkins with Docker CLI and Buildx, persistent `jenkins_home` volume and host Docker socket access.
+- GitHub Pipeline job using the version-controlled `Jenkinsfile`.
+- Isolated Python/pytest testing, cleanup and failure propagation.
+- Buildx image generation with `ci-<build-number>` tags and Git revision labels.
+- Parameterized execution with configuration validation and controlled recovery experiments.
+
+Both implementations have successful default-parameter builds with all five stages passing and one passing health test. Actual build numbers, revision labels and timings belong in [verification results](docs/verification-results.md).
+
+See [Jenkins CI/CD guide](docs/jenkins-cicd.md) for setup, commands, final Pipeline code and experimental evidence.
+
+------------------------------------------------------------------------
+
 # 4. Project Architecture
 
 The final project is planned to evolve toward an application-agnostic
@@ -337,8 +355,21 @@ workload rather than the platform's permanent limitation:
 The platform-level pipeline should be reusable across different
 supported application workloads.
 
-> **Note:** Components beyond the completed M2 Docker layer are part of
-> the planned project roadmap and are not yet implemented.
+> **Note:** The diagram above describes the target architecture. M1, M2 and the M3 CI foundation have been implemented; registry publishing, automated deployment, Kubernetes, integrated monitoring and AI analysis remain future work.
+
+## Implemented M3 CI architecture
+
+```text
+GitHub source + build parameters
+    -> Checkout
+    -> Validate Configuration
+    -> Verify Environment
+    -> Automated Tests (temporary Python container)
+    -> Build Docker Image (Buildx, local Docker Engine)
+    -> Versioned local image + Git revision label
+```
+
+Invalid configuration or failed tests stop subsequent stages. The test container is cleaned up on normal completion or test failure. Jenkins records the result and console logs. See [architecture](docs/architecture.md) for the component design.
 
 ------------------------------------------------------------------------
 
@@ -368,7 +399,7 @@ The project will progressively use the following technologies.
   Docker                             Standardized application
                                      containerization
 
-  Jenkins                            CI/CD automation
+  Jenkins                            Implemented CI foundation; CD planned
 
   Kubernetes                         Container orchestration
 
@@ -411,18 +442,26 @@ project-root/
 │   └── .gitkeep
 │
 ├── docs/
-│   └── architecture.md
+│   ├── architecture.md
+│   ├── project-overview.md
+│   ├── jenkins-cicd.md
+│   ├── environment-profile.md
+│   └── verification-results.md
 │
+├── jenkins/
+│   └── Dockerfile
+│
+├── Jenkinsfile
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
-├── Dockerfile
+├── Dockerfile (or dockerfile, as tracked)
 ├── README.md
 ├── pytest.ini
 └── requirements.txt
 ```
 
-> Local-only files such as `venv/` and `.env` exist during development
+> Local-only files such as `venv/` or `.venv/` and `.env` exist during development
 > but are intentionally not part of the tracked project structure.
 
 ### Directory and file purposes
@@ -454,7 +493,7 @@ introduced as the project grows.
 
 #### `docs/`
 
-Contains project documentation and architecture information.
+Contains project documentation and architecture information, including the [Jenkins guide](docs/jenkins-cicd.md), [project overview](docs/project-overview.md), [architecture](docs/architecture.md), [environment profile](docs/environment-profile.md) and [verification results](docs/verification-results.md). The last two files contain individual records; all other documentation is shared.
 
 #### `.env.example`
 
@@ -480,13 +519,21 @@ import path.
 
 Contains Python dependencies required by the project.
 
-#### `Dockerfile`
+#### Application `Dockerfile` or `dockerfile`
 
 Defines how the Flask application is packaged into a Docker image. The
 current Dockerfile uses Python 3.13 slim, installs dependencies from
 `requirements.txt`, copies the application, configures `APP_ENV` and
 `APP_PORT`, exposes port `5000`, defines a Docker `HEALTHCHECK`, and
 starts the application with `python -m app.main`.
+
+#### `Jenkinsfile`
+
+Declarative Pipeline with controlled parameters, validation, testing and local Docker image builds.
+
+#### `jenkins/Dockerfile`
+
+Custom Jenkins image definition with Java 21 base image, Docker CLI and Buildx. The application filename may be `Dockerfile` or `dockerfile` depending on the repository; the Jenkins file is `jenkins/Dockerfile`. Linux paths are case-sensitive. Use the actual tracked spelling.
 
 #### `.dockerignore`
 
@@ -499,6 +546,8 @@ files, editor configuration, and log files.
 # 7.  Deployment Environment Strategy
 
 The platform will be developed and validated **locally first**.
+
+M3 uses Jenkins in a Linux container on Docker Desktop, with web access at the host port recorded in the environment profile, persistent storage and access to the host Docker Engine. The active environment runs Jenkins as root with the Docker socket mounted; restrict access to trusted users in this academic lab.
 
 The local environment is the primary development and testing environment
 and may progressively include:
@@ -575,7 +624,7 @@ deployment environments wherever practical.
 
 # 8. Prerequisites
 
-For the completed M1 and M2 development environment, install:
+For the M1–M3 development environment, install:
 
 -   Python 3.13
 -   Git
@@ -583,9 +632,9 @@ For the completed M1 and M2 development environment, install:
 -   A GitHub account with access to the project repository
 -   Docker Desktop with Linux containers enabled
 
-Later milestones will introduce additional tools such as:
+For M3, build the custom Jenkins image from `jenkins/Dockerfile` and follow the [Jenkins setup guide](docs/jenkins-cicd.md). Docker Desktop must use Linux containers; Java is included in the Jenkins base image.
 
--   Jenkins
+Later milestones will introduce additional tools such as:
 -   Kubernetes
 -   Prometheus
 -   Grafana
@@ -628,16 +677,12 @@ From the project root:
 ### Windows PowerShell
 
 ``` powershell
-python -m venv venv
+if (-not (Test-Path .\venv\Scripts\Activate.ps1) -and -not (Test-Path .\.venv\Scripts\Activate.ps1)) {
+    python -m venv venv
+}
 ```
 
-This creates:
-
-``` text
-venv/
-```
-
-inside the project directory.
+For a fresh environment this creates `venv/` inside the project directory. Existing environments are preserved; do not recreate them unnecessarily.
 
 ------------------------------------------------------------------------
 
@@ -646,16 +691,16 @@ inside the project directory.
 For Windows PowerShell:
 
 ``` powershell
-.\venv\Scripts\Activate.ps1
+if (Test-Path .\.venv\Scripts\Activate.ps1) {
+    . .\.venv\Scripts\Activate.ps1
+} elseif (Test-Path .\venv\Scripts\Activate.ps1) {
+    . .\venv\Scripts\Activate.ps1
+} else {
+    throw 'Virtual environment not found; follow section 10 first.'
+}
 ```
 
-After successful activation, the terminal should show:
-
-``` text
-(venv)
-```
-
-For example:
+After successful activation, the terminal should show `(venv)` or `(.venv)`. For example:
 
 ``` text
 (venv) PS D:\Project\AI-DevOps-Platform>
@@ -676,6 +721,7 @@ The output should point to the project's virtual environment:
 
 ``` text
 ...\project-root\venv\Scripts\python.exe
+(or ...\project-root\.venv\Scripts\python.exe)
 ```
 
 This verification is important because installing packages with the
@@ -821,9 +867,9 @@ the application is healthy.
 Milestone 2 adds Docker support so the Flask application can be built
 and run as a reproducible container.
 
-## Dockerfile
+## Application Dockerfile (`Dockerfile` or `dockerfile`)
 
-The current Dockerfile is:
+The current application Dockerfile is:
 
 ``` dockerfile
 FROM python:3.13-slim
@@ -864,11 +910,14 @@ The Docker build context excludes:
 
 ``` text
 venv/
+.venv/
 .env
 .git/
 .github/
 __pycache__/
+**/__pycache__/
 .pytest_cache/
+**/.pytest_cache/
 *.pyc
 *.pyo
 *.pyd
@@ -881,10 +930,12 @@ secrets, and cache files out of the Docker build context.
 
 ## Build the Docker image
 
-From the project root:
+For a new M2 build only, from the project root (do not overwrite a preserved milestone tag during documentation work):
 
 ``` powershell
-docker build -t ai-devops-platform:m2.10 .
+$DockerfilePath = @(git ls-files | Where-Object { $_ -ceq 'Dockerfile' -or $_ -ceq 'dockerfile' })
+if ($DockerfilePath.Count -ne 1) { throw 'Expected exactly one tracked root application Dockerfile.' }
+docker build -f $DockerfilePath[0] -t ai-devops-platform:m2.10 .
 ```
 
 The M2 implementation was successfully built and verified using the
@@ -1030,6 +1081,36 @@ Both application endpoints returned HTTP `200` after recovery.
 > does not by itself provide the full orchestration and recovery
 > behavior that will later be handled by Kubernetes.
 
+## Jenkins CI build (M3)
+
+Use the Jenkins host port recorded in your [environment profile](docs/environment-profile.md). To open the existing job from PowerShell:
+
+```powershell
+$JenkinsPort = Read-Host 'Enter your Jenkins host port'
+Start-Process "http://localhost:$JenkinsPort/job/ai-devops-platform-ci/"
+```
+
+Select **Build with Parameters** when a build is required. The defaults are:
+
+| Parameter | Default |
+|---|---|
+| TEST_IMAGE | `python:3.13-slim` |
+| IMAGE_NAME | `ai-devops-platform` |
+| DOCKERFILE_PATH | Actual tracked root filename (`Dockerfile` or `dockerfile`) |
+| APP_ENV | `development` |
+
+The `python:3.12-slim` test-image choice has not yet been independently verified. The test environment parameter affects the temporary testing container, not the packaged application's default environment. The Dockerfile remains responsible for the runtime configuration.
+
+After a successful build, check the actual image tag printed in the console:
+
+```powershell
+$ImageTag = Read-Host 'Enter the exact successful image tag from Jenkins'
+docker image inspect $ImageTag --format "{{json .Config.Labels}}"
+git rev-parse HEAD
+```
+
+Compare the image revision with the commit checked out by Jenkins (which should match local HEAD when building the same revision). Full setup and usage are in [the Jenkins guide](docs/jenkins-cicd.md).
+
 # 18. Automated Testing
 
 The project uses `pytest` for automated testing.
@@ -1123,7 +1204,7 @@ git status
 ## Stage changes
 
 ``` bash
-git add .
+git add -- <explicit-file-paths>
 ```
 
 ## Commit changes
@@ -1159,6 +1240,7 @@ The following should not be committed:
 
 ``` text
 venv/
+.venv/
 .env
 __pycache__/
 .pytest_cache/
@@ -1168,6 +1250,10 @@ __pycache__/
 The following should be committed:
 
 ``` text
+Jenkinsfile
+jenkins/Dockerfile
+Dockerfile (or dockerfile, as tracked)
+.dockerignore
 app/
 tests/
 docs/
@@ -1190,6 +1276,7 @@ using:
 
 ``` text
 venv\Scripts\python.exe
+(or .venv\Scripts\python.exe)
 ```
 
 ### Rule 2 --- Install dependencies using `requirements.txt`
@@ -1254,12 +1341,19 @@ If the output does not point to:
 
 ``` text
 venv\Scripts\python.exe
+(or .venv\Scripts\python.exe)
 ```
 
 activate the virtual environment:
 
 ``` powershell
-.\venv\Scripts\Activate.ps1
+if (Test-Path .\.venv\Scripts\Activate.ps1) {
+    . .\.venv\Scripts\Activate.ps1
+} elseif (Test-Path .\venv\Scripts\Activate.ps1) {
+    . .\venv\Scripts\Activate.ps1
+} else {
+    throw 'Virtual environment not found; follow section 10 first.'
+}
 ```
 
 ------------------------------------------------------------------------
@@ -1314,6 +1408,10 @@ git status
 ```
 
 ------------------------------------------------------------------------
+
+## Jenkins configuration or build failure
+
+Check the failed stage and console output. For an invalid image name, supply a supported lowercase name and rebuild. For a failed pytest assertion, correct the source, test locally, commit and push before rebuilding. The corrected Jenkinsfile initializes parameters explicitly with defaults. Do not bypass validation or disable failure propagation. See [Jenkins troubleshooting and security](docs/jenkins-cicd.md#13-troubleshooting-and-security).
 
 # 24. Development Principles
 
@@ -1401,28 +1499,24 @@ Completed work:
 -   Added and verified Docker `HEALTHCHECK`.
 -   Tested container failure and recovery.
 -   Committed Docker changes through a feature branch.
--   Created and merged GitHub Pull Request #3 into `main`.
+-   Created and merged the M2 GitHub Pull Request into `main`; see individual verification records for the actual PR details.
 -   Performed final Docker and Git verification on `main`.
 
 ------------------------------------------------------------------------
 
 ## M3 --- Jenkins CI/CD
 
-Planned work:
+**Status: Technical implementation verified; documentation and final Pull Request in progress.**
 
--   Jenkins installation/configuration
--   Source-code integration
--   Automated testing
--   Docker image building
--   Pipeline automation
--   Build failure handling
--   Reproducible CI/CD execution for the current reference application
--   Pipeline design that can later be reused for other supported
-    application workloads
+Completed technical work:
 
-The current Flask application will continue to be used during M3. The
-objective is to establish a reusable CI/CD foundation rather than
-tightly coupling Jenkins to Flask-specific behavior.
+- Jenkins installation, Docker integration and GitHub checkout.
+- Automated dependency installation and pytest in a temporary container.
+- Buildx image creation, build-number tags and revision labels.
+- Intentional test failure and recovery verification.
+- Controlled parameters, validation, alternative builds and invalid-input rejection.
+
+Remaining: documentation review, final verification and Pull Request/merge workflow. The current CI implementation produces local Docker images; automated deployment and registry publishing are not implemented. See [M3 guide](docs/jenkins-cicd.md).
 
 ------------------------------------------------------------------------
 
@@ -1604,12 +1698,12 @@ verified during development:
 [x] Docker HEALTHCHECK reports healthy
 [x] Container failure and recovery were tested
 [x] Docker endpoints return HTTP 200
-[x] M2 changes were merged through Pull Request #3
+[x] M2 changes were merged through the Pull Request workflow
 [x] Local main is synchronized with origin/main
 [x] Working tree is clean
 ```
 
-### Current verified Docker state
+### Historical M2 Docker verification state
 
 ``` text
 Docker image:
@@ -1633,13 +1727,29 @@ HTTP 200
 
 ------------------------------------------------------------------------
 
+### M3 CI verification baseline (12 December 2026)
+
+| Scenario | Expected outcome |
+|---|---|
+| Successful baseline | Local versioned Docker image created |
+| Intentional failing health test | Pipeline fails; packaging skipped |
+| Restored correct test | Successful build |
+| Default parameters | All five stages succeed |
+| Alternative image name and testing environment | Successful build with selected image name |
+| Invalid image name | Configuration validation fails; later stages skipped |
+| Restored default parameters | Successful build with revision label |
+
+Both members have supplied successful final default-parameter builds and local pytest results. The individual [verification results](docs/verification-results.md) record build numbers, observed outcomes, image IDs, source revisions and any inferred experiment classifications. The latest CI images still require independent runtime smoke tests. The earlier M2 state above is historical, not a claim that the application container is currently running.
+
+------------------------------------------------------------------------
+
 # 28. Milestone Summary
 
 ``` text
 M0  GitHub Repository & Collaboration       Completed
 M1  Project Foundation & Local Development  Completed
 M2  Docker Containerization                 Completed
-M3  Jenkins CI/CD                           Planned
+M3  Jenkins CI/CD                           In progress (technical CI verified)
 M4  Infrastructure Automation               Planned
 M5  Kubernetes Deployment                   Planned
 M6  Monitoring & Observability              Planned
@@ -1648,8 +1758,7 @@ M8  Failure Simulation & Recovery           Planned
 M9  Integration & Final Validation          Planned
 ```
 
-The project is currently ready to proceed from the completed Docker
-foundation into the planned CI/CD stage.
+The project has established the Jenkins CI foundation on the M3 feature branch. Documentation and final verification/merge remain before closing M3.
 
 The next milestones should continue to use the current Flask reference
 workload while keeping the CI/CD and deployment design sufficiently
@@ -1726,6 +1835,12 @@ Recovery
 
 Where feasible, the final showcase should also demonstrate that the
 platform can handle more than one application workload.
+
+### Decision 8 --- Parameterized CI and trust boundary
+
+Keep the Python application contract (`app/`, `tests/`, `requirements.txt`, `pytest.ini`) and port 5000 for the reference workload. Expose controlled test runtime, image name, Dockerfile path and test environment parameters. Validate input before tests and image creation. Disable concurrent builds of this job. Preserve build-number tags and Git revision labels for traceability.
+
+The local Jenkins root/socket setup is for trusted academic use only. Production isolation, dependency pinning, fresh-job initialization testing, Python 3.12 testing, alternative Dockerfile selection and a second application remain unverified or future work. AI analysis and automated remediation are not implemented in M3.
 
 ## License
 
