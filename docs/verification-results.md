@@ -390,3 +390,187 @@ Earlier parameter, outage and drift experiments have been reported in the projec
 ### Documentation collection and remaining closure
 
 The source review package contained 38 files, 38 matching copied hashes, zero potentially unsafe filenames under the collection filter, and a 65,772-byte ZIP. The source review confirmed actual Terraform, Ansible and script structure. Individual documentation adoption, cross-member common file comparison, final staged review, M4 commit, push, PR, merge and synchronization remain pending. Do not count another member's results as this member's evidence. See [M4 guide](infrastructure-automation.md).
+
+
+---
+
+# M4 Final Merge and Milestone Closure Verification
+
+**Verification date:** 14 December 2026
+
+**Member:** Laxmi Solanki
+
+## M4 source control and publication
+
+| Item | Verified result |
+|---|---|
+| Implementation branch | `feature/m4-infrastructure-automation` |
+| Implementation commit | `2785a2c39bab925ab100387196801b887314f9d5` |
+| Pull Request | #10 |
+| Merge strategy | Squash and merge |
+| Merge conflicts | None reported |
+| Merged main commit | `49dfb8660119dc7a4a192ec7b3433d820279aa04` |
+| Feature and main Git tree | `7a1b9487845c69db077dd8074634a0a17a10fe20` |
+| Feature-to-main content comparison | Exit 0 |
+| Feature-to-main tree comparison | Identical |
+| Changed files | 31 |
+| Insertions | 1571 |
+| Deletions | 32 |
+| Local and remote main commit match | True |
+| Working tree after synchronization | Clean |
+| M3 feature branch | Retained |
+| M4 feature branch | Retained |
+
+The verified feature branch was published to GitHub and
+integrated into main through Pull Request #10. The local
+main branch was updated using a fast-forward-only pull.
+The feature and main commit IDs differ because of squash
+merging, while their Git tree IDs are identical.
+
+No automated GitHub checks were reported on the Pull
+Request. Technical verification was performed locally.
+
+## Final implementation and security verification
+
+| Verification | Observed result |
+|---|---|
+| Original implementation file comparison | 32/32 matched |
+| Previous milestone implementation comparison | Exit 0 |
+| Infrastructure source files tracked | 21 |
+| Documentation files tracked | 7 |
+| Unsafe staged filenames | 0 |
+| Basic credential-pattern search | No matches |
+| Protected local paths ignored | 9/9 |
+| Ignored files accidentally tracked | None |
+| Terraform dependency lock file | Tracked |
+| Example Terraform variable file | Tracked |
+| Bash script line endings | LF |
+| Bash syntax verification | Exit 0 |
+| Merged commit whitespace verification | Exit 0 |
+| Required local files preserved | 6/6 |
+
+The repository-level .gitattributes rule preserves
+Linux-compatible LF line endings for shell scripts.
+The filename and credential-pattern checks are limited
+checks, not comprehensive security scanning.
+
+## Post-merge infrastructure verification
+
+| Verification | Observed result |
+|---|---|
+| Terraform formatting exit | 0 |
+| Terraform validation exit | 0 |
+| Terraform managed resources | 2 |
+| Terraform image data sources | 1 |
+| Terraform outputs | 13 |
+| Terraform final plan | No changes |
+| Terraform final plan exit | 0 |
+| Application container identity | Preserved |
+| Docker network identity | Preserved |
+| Jenkins container identity | Preserved |
+| Application image identity | Preserved |
+| Docker health | Healthy |
+| HTTP home endpoint | Passed |
+| HTTP health endpoint | Healthy |
+| Application environment | Development |
+| Application host binding | 127.0.0.1:5001 |
+| Application container port | 5000 |
+| Jenkins controller | Running |
+| Application regression test | 1 passed in 1.40s |
+| Regression test exit | 0 |
+
+## Final runtime artifact references
+
+| Resource | Observed reference |
+|---|---|
+| Application image tag | `ai-devops-platform:ci-18` |
+| Application image ID | `sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51` |
+| Application container | `ai-devops-platform-m4` |
+| Container ID (short) | `ab826dc309e4` |
+| Docker network | `ai-devops-m4-network` |
+| Network ID (short) | `0bb7f33f8545` |
+| Jenkins container ID (short) | `adc659b76154` |
+
+All four resource identities matched the saved
+post-recreation reproducibility evidence.
+
+## Infrastructure reproducibility summary
+
+| Verification | Observed result |
+|---|---|
+| Controlled infrastructure destruction | Exit 0 |
+| Unified infrastructure recreation | Exit 0 |
+| Reproducibility snapshot comparisons | 9/9 passed |
+| Protected Docker inventory groups | 4/4 preserved |
+| Unrelated containers preserved | 9 |
+| Unrelated networks preserved | 5 |
+| Docker volumes preserved | 8 |
+| Docker image inventory preserved | 17 |
+| Exported Ansible variables | 14 |
+| Ansible successful tasks | 38 |
+| Ansible changed tasks during recreation | 0 |
+| Ansible failed tasks | 0 |
+| Operational directory permissions | 700 |
+| Operational file permissions | 600 |
+| Recreation log integrity | Verified |
+| Reproducibility evidence files | 8 present |
+| PlanOnly verification | Exit 0 |
+
+The recreation experiment demonstrated that the dedicated
+Terraform-managed infrastructure could be recreated while
+preserving the original application image, existing Jenkins
+controller and intended operational configuration.
+
+## Final milestone checklist
+
+- [x] M4.1 Project preparation.
+- [x] M4.2 Terraform installation and verification.
+- [x] M4.3 Terraform configuration.
+- [x] M4.4 Declarative infrastructure implementation.
+- [x] M4.5 Infrastructure parameterization.
+- [x] M4.6 Ansible environment setup.
+- [x] M4.7 Ansible implementation.
+- [x] M4.8 Integrated environment automation.
+- [x] M4.9 Failure, drift, recovery and reproducibility testing.
+- [x] M4.10 Project documentation.
+- [x] M4 implementation committed and published.
+- [x] Pull Request #10 merged into main.
+- [x] Local and remote main synchronized.
+- [x] Feature and main implementation contents matched.
+- [x] Post-merge infrastructure and regression verification.
+- [ ] Final closure documentation publication.
+- [ ] Independent cross-member implementation comparison.
+- [ ] Common M4 Word guidebook.
+
+## Current limitations and future scope
+
+M4 provides manually initiated local infrastructure
+automation using Terraform, Docker, Ansible, PowerShell
+and WSL Ubuntu.
+
+Remote Terraform state, cloud infrastructure provisioning,
+automated Jenkins-triggered deployment, Kubernetes,
+integrated monitoring and AI-powered remediation remain
+outside the verified M4 implementation.
+
+GitHub documentation rendering was reported as reviewed
+by the member. Exhaustive independent visual and link
+verification is not established by the supplied terminal
+evidence.
+
+The other group member's implementation must be verified
+independently. Laxmi's results must not be treated as
+Upasana's individual verification evidence.
+
+## Milestone conclusion
+
+M4 technical implementation, infrastructure testing,
+documentation adoption and integration into main have
+been successfully verified for Laxmi Solanki.
+
+The running application is healthy, Terraform reports
+no outstanding infrastructure changes, and the previous
+milestone implementation remains preserved.
+
+The implementation establishes the local infrastructure
+automation foundation for M5 - Kubernetes Deployment.
