@@ -2,7 +2,7 @@
 
 **Shared documentation:** Maintained identically in both group repositories.
 
-**Implementation baseline:** M4 local infrastructure automation, documentation baseline 14 December 2026. Individual source revisions, environment settings and experimental evidence are recorded in [environment profile](environment-profile.md) and [verification results](verification-results.md). Documentation and final verification/merge are tracked separately for each repository. The tracked implementation files are authoritative.
+**Implementation baseline:** M5 local Kubernetes deployment, documentation baseline 14 December 2026. Individual source revisions, environment settings and experimental evidence are recorded in [environment profile](environment-profile.md) and [verification results](verification-results.md). Documentation and final verification/merge are tracked separately for each repository. The tracked implementation files are authoritative.
 
 ## 1. Purpose and scope
 
@@ -157,7 +157,7 @@ The following diagram is the planned direction, not a claim of implemented integ
 flowchart TD
     A[Application source and deployment contract] --> B[CI: Jenkins tests and image build]
     B --> C[Planned artifact registry and deployment automation]
-    D[Future Kubernetes infrastructure integration] --> E[Planned Kubernetes environment]
+    D[Future Kubernetes infrastructure integration] --> E[Kubernetes environment]
     C --> E
     E --> F[Running application]
     F --> G[Planned logs metrics and health collection]
@@ -167,14 +167,14 @@ flowchart TD
     J --> E
 ```
 
-Text equivalent: CI → planned registry and deployment automation → Kubernetes → application → operational evidence → AI-assisted analysis → validated recovery. M4 implements Terraform and Ansible for local Docker infrastructure; their Kubernetes integration remains planned.
+Text equivalent: CI → planned registry and integrated deployment automation → Kubernetes → application → operational evidence → AI-assisted analysis → validated recovery. M4 implements Terraform and Ansible for local Docker infrastructure; their direct Kubernetes integration remains planned. M5 uses independent PowerShell and Kustomize automation.
 
 | Milestone | Architectural responsibility | Current status |
 |---|---|---|
 | M0–M2 | Repository, reference workload, tests and containerization | Completed |
 | M3 | Jenkins CI, quality gates and local image generation | Completed; see individual closure records |
-| M4 | Infrastructure automation | Implemented; individual closure tracked separately |
-| M5 | Kubernetes deployment | Planned |
+| M4 | Infrastructure automation | Completed; see individual closure records |
+| M5 | Kubernetes deployment | Implemented; individual closure tracked separately |
 | M6 | Integrated monitoring and observability | Planned |
 | M7 | AI-powered analysis | Planned |
 | M8 | Failure simulation and recovery integration | Planned |
@@ -213,3 +213,25 @@ flowchart TD
 Terraform owns resource lifecycle; Ansible owns the private operational JSON and performs read-only Docker inspection and HTTP checks. The Windows orchestrator converts the repository path to WSL form, validates both Linux Docker connections, and invokes the exporter and Bash runner. The runner validates 14 variables, checks playbook syntax, and captures the execution log. The existing image is read by tag and deployed by image ID. No image resource is managed or deleted by Terraform. The loopback binding protects the local application from ordinary external access; both Windows and Ubuntu must be able to reach the endpoint. WSL networking is environment-dependent.
 
 See [infrastructure automation](infrastructure-automation.md).
+
+## 12. Implemented M5 architecture
+
+```mermaid
+flowchart TD
+    I[Retained local Jenkins image] --> P[Manually initiated PowerShell deployment]
+    B[Shared Kustomize base and local overlay] --> G[Ignored generated image overlay]
+    P --> G
+    G --> V[Render and validate]
+    V --> D[Kubernetes Deployment]
+    C[ConfigMap] --> D
+    D --> A[Two application Pods]
+    S[ClusterIP Service] --> A
+    W[Loopback port forwarding] --> S
+    A --> H[Startup readiness and liveness probes]
+    A --> Q[Read-only verification script]
+    I --> T[Independent M4 Terraform Docker deployment]
+```
+
+The deployment script checks the local image before generating the overlay; it applies the namespace before server-side validation, applies the rendered resources and waits for rollout. It is not atomic and has no automatic rollback. The verification script checks desired and observed replica state, ready EndpointSlice Pod identities, ConfigMap values, local Pod health, DNS and Service HTTP connectivity. Optional host checks require an active port-forward session. Port forwarding selects a backing Pod and is not a Service load-balancing test.
+
+The current contract fixes resource names, namespace, environment, port and two replicas. Both replicas run on a single node, so this is not node-level high availability. Local-only image policy is `Never`. Security settings disable token automount and privilege escalation, drop capabilities and enable RuntimeDefault seccomp; non-root execution and Secret resources are not implemented. M4 ownership remains independent. See [Kubernetes guide](kubernetes-deployment.md).

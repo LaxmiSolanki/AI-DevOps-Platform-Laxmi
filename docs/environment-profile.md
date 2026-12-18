@@ -168,3 +168,25 @@ The earlier M3 version table remains a historical record. M4 observed versions:
 | Operational file | platform.json (0600, ubuntu) |
 
 Both Ubuntu and docker-desktop distributions were running under WSL 2. The Ansible version command outside the project reported no active config; the runner explicitly sets the repository config. The DSA cryptography deprecation warning was nonfatal. Online Terraform initialization ultimately succeeded; the prepared offline mirror was not needed. Do not copy these values into the other member's profile. See [M4 guide](infrastructure-automation.md).
+
+## 9. M5 environment update (14 December 2026)
+
+| Setting | Observed value |
+|---|---|
+| Windows PowerShell | 5.1.19041.6456 |
+| Docker Desktop / Engine | 4.102.0 / 29.10.1 |
+| Docker context | desktop-linux |
+| Kubernetes context / node | docker-desktop |
+| Cluster | kubeadm single node, Kubernetes v1.36.1 |
+| M5 branch / parent | feature/m5-kubernetes-deployment / c10eae2 |
+| Namespace / Deployment / Service | ai-devops-platform |
+| ConfigMap / container | platform-config / platform |
+| Image | ai-devops-platform:ci-18 |
+| Image ID | sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51 |
+| Original image source revision | d6f02a9749d14e66e42595329dd602b42b6814f7 |
+| Container port / environment | 5000 / development |
+| M5 host URL | http://127.0.0.1:5002 (active port forwarding required) |
+| M4 host URL | http://127.0.0.1:5001 |
+| Diff utility | C:\Program Files\Git\usr\bin\diff.exe |
+
+The M4 deployment remained healthy during final M5 acceptance. Jenkins was stopped during M5 work; the existing image was reused. The earlier Minikube profile was preserved. No new Jenkins build is required for documentation. See [M5 guide](kubernetes-deployment.md).

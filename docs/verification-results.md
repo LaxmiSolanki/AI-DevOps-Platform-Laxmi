@@ -574,3 +574,60 @@ milestone implementation remains preserved.
 
 The implementation establishes the local infrastructure
 automation foundation for M5 - Kubernetes Deployment.
+
+## 19. M5 technical verification (14 December 2026)
+
+M4 closure publication is established by main commit `c10eae2` (PR #11). M5 technical work is on `feature/m5-kubernetes-deployment`, based on that revision. M5 commit, push, PR and merge are pending at this documentation baseline.
+
+| Check | Observed outcome |
+|---|---|
+| Cluster | Docker Desktop kubeadm, one Ready control-plane node, v1.36.1 |
+| Application artifact | ai-devops-platform:ci-18 |
+| Local image ID | sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51 |
+| Deployment UID | 9debbb98-0c07-4ea5-9be1-6431b5f7ef5d |
+| Service UID | 809316b7-ab25-4b93-9bcd-e3189dfba844 |
+| Service ClusterIP | 10.106.48.114 |
+| Final Deployment revision / generation | 3 / 5 |
+| Replicas / ready Pods / ready endpoints | 2 / 2 / 2 |
+| Final Pod suffixes | ql4sm, x5swb |
+| Runtime image identifiers | Both matched the observed local image ID digest in this environment |
+| Pod self-healing | Deleted Pod replaced; surviving Pod preserved |
+| Manual scaling | 2 to 3 to 2; original two Pods preserved |
+| Invalid image rollout | ErrImageNeverPull; rollout timed out; healthy revision restored |
+| Probe recovery | Diagnostic Pod UID unchanged; container replaced; one restart; diagnostic Pod removed |
+| Declarative restoration | Verified diff exit 0 |
+| First automation | Deployment and verification exit 0; 31/31 checks |
+| Repeat automation | Both exits 0; 31/31 application checks; 15/15 repeatability checks |
+| Missing-image prevention | Expected deployment exit 1 before overlay generation; 24/24 protection checks; post-failure 31/31 checks; experiment exit 0 |
+| Final acceptance | 26/26; 31/31 application checks; both verification and diff exit 0 |
+| M4 coexistence | HTTP healthy, Docker running and healthy, three required Terraform state entries present |
+| Source inventory | 8 common Kubernetes files; both scripts parser-valid |
+| Git | Expected branch; individual configuration and evidence ignored; unstaged whitespace check exit 0 |
+
+The initial M5.9.5 attempt stopped at baseline host connectivity before testing the missing image. Diagnostics established no port 5002 listener and healthy M4 and M5 Pods; subsequent host checks and the experiment succeeded. PSReadLine long-paste exceptions were console rendering errors, not workload failures. Use editor-saved scripts for long command blocks. These are point-in-time tests, not a zero-downtime or production reliability guarantee.
+
+### Automation evidence
+
+| Local evidence file | Observed size |
+|---|---:|
+| m5-automation-verification.txt | 2215 bytes |
+| m5-repeatability-verification.txt | 3380 bytes |
+| m5-automation-failure-verification.txt | 5216 bytes |
+| m5-missing-image-output.txt | 761 bytes |
+| m5-post-failure-verification-output.txt | 4000 bytes |
+| m5-final-automation-acceptance.txt | 4199 bytes |
+| m5-final-verification-output.txt | 4000 bytes |
+
+Final acceptance confirmed all seven preceding automation evidence files present and nonempty, including the separate second deployment and verification logs. Raw evidence is retained under ignored `kubernetes/evidence/`. The documentation review export confirms the actual six YAML files, two scripts and ignore rules. The exported text is not a byte-for-byte source hash inventory.
+
+### Closure status
+
+- [x] M5 technical implementation and final automation acceptance.
+- [x] Individual evidence collected.
+- [ ] Common documentation compatibility verified against Upasana's actual sources.
+- [ ] Documentation adoption, final source/security review and staged checks.
+- [ ] M5 feature commit, push, Pull Request and merge.
+- [ ] Main synchronization and final post-merge verification.
+- [ ] Common M5 Word guidebook.
+
+See [M5 guide](kubernetes-deployment.md). No claim of Upasana's individual results or M5 publication is made by this record.

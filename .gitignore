@@ -166,3 +166,27 @@ vault_password.txt
 
 # Infrastructure local evidence
 infrastructure/evidence/
+
+# ========================================
+# M5 - Kubernetes Deployment
+# ========================================
+
+# Kubernetes individual verification evidence
+kubernetes/evidence/
+
+# Kubernetes local environment overrides
+kubernetes/**/*.local.yaml
+kubernetes/**/*.local.yml
+
+# Kubernetes credentials and local kubeconfig
+kubeconfig
+kubeconfig.yaml
+kubeconfig.yml
+*.kubeconfig
+
+# Kubernetes local secret manifests
+kubernetes/**/secret.local.yaml
+kubernetes/**/secret.local.yml
+
+# Kubernetes generated individual overlay
+kubernetes/overlays/local-generated/

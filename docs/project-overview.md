@@ -3,7 +3,7 @@
 - **Project type:** Academic final-year project.
 - **Group members:** Laxmi Solanki and Upasana Parmar.
 - **Shared documentation:** Identical in both independently maintained repositories.
-- **Technical baseline:** 14 December 2026; M0–M3 completed, M4 local automation implemented. Individual validation and closure are tracked separately.
+- **Technical baseline:** 14 December 2026; M0–M4 completed; M5 local Kubernetes deployment implemented. Individual validation and closure are tracked separately.
 
 Use the [environment profile](environment-profile.md) for local settings and [verification results](verification-results.md) for individual evidence. The tracked implementation files in each repository are authoritative. These individual reference files are introduced in M3.9.6.
 
@@ -33,7 +33,7 @@ This project investigates how standardized application contracts, automated qual
 
 ## 3. Proposed Solution
 
-The proposed platform separates the application workload from the DevOps infrastructure. GitHub provides version-controlled source; Jenkins validates configuration, tests supported workloads and builds Docker images. M4 introduces local infrastructure provisioning and deployment. Later milestones introduce Kubernetes, monitoring and AI-assisted analysis of operational evidence.
+The proposed platform separates the application workload from the DevOps infrastructure. GitHub provides version-controlled source; Jenkins validates configuration, tests supported workloads and builds Docker images. M4 introduces local infrastructure provisioning and deployment. M5 introduces local Kubernetes deployment; later milestones introduce monitoring and AI-assisted analysis of operational evidence.
 
 Both members independently implement the entire project using a shared technical design, rather than sharing one running Jenkins controller or Docker image store. The design is local-first and incremental. Each milestone establishes a working baseline before additional components are integrated. Configuration changes should be version-controlled where practical, and automated quality gates should prevent unsuitable changes from advancing.
 
@@ -52,8 +52,8 @@ The M3 pipeline ends at a versioned local Docker image. M4 adds manually initiat
 | Buildx image generation with build-number tags and Git revision labels | Verified (M3) |
 | Parameterized CI and invalid configuration rejection | Verified within recorded experimental scope (M3); see individual evidence |
 | Controlled test failure and manual recovery | Recorded M3 experiments; see individual evidence |
-| Infrastructure automation | Implemented; individual closure tracked separately (M4) |
-| Kubernetes deployment | Planned (M5) |
+| Infrastructure automation | Completed; see individual closure records (M4) |
+| Kubernetes deployment | Implemented; individual closure tracked separately (M5) |
 | Integrated monitoring and observability | Planned (M6) |
 | AI-powered DevOps analysis | Planned (M7) |
 | Integrated failure simulation and recovery | Planned (M8) |
@@ -72,7 +72,7 @@ The current test checks HTTP 200 and the JSON status `healthy` from `/health`. I
 | Jenkins / Java 21 | CI orchestration | Implemented |
 | Docker Buildx / BuildKit | Application image generation | Implemented |
 | Terraform / Ansible | Infrastructure and configuration automation | Implemented (M4) |
-| Kubernetes | Container orchestration | Planned |
+| Kubernetes / Kustomize | Local container orchestration and declarative configuration | Implemented (M5) |
 | Prometheus / Grafana | Metrics collection and visualization | Planned |
 | AI/LLM components | Evidence analysis and troubleshooting assistance | Planned |
 
@@ -108,7 +108,7 @@ Application source and deployment contract
     -> Validated recovery workflow
 ```
 
-Infrastructure provisioning supports the deployment environment. Monitoring and AI analysis form a feedback path, not a replacement for deterministic validation or operator oversight. Only the CI and local image-generation portion of this target workflow is currently implemented.
+Infrastructure provisioning supports the deployment environment. Monitoring and AI analysis form a feedback path, not a replacement for deterministic validation or operator oversight. CI, local image generation and separately initiated M4/M5 local deployment are implemented; the integrated registry, monitoring and AI feedback workflow remains planned.
 
 See [architecture.md](architecture.md) for the detailed topology, control flow and trust boundary.
 
@@ -175,8 +175,8 @@ The present root Jenkins controller and writable Docker socket are suitable only
 | M1 | Project foundation and local development | Completed |
 | M2 | Docker containerization | Completed |
 | M3 | Jenkins CI/CD foundation | Completed; see individual closure records |
-| M4 | Infrastructure automation | Implemented; individual closure tracked separately |
-| M5 | Kubernetes deployment | Planned |
+| M4 | Infrastructure automation | Completed; see individual closure records |
+| M5 | Kubernetes deployment | Implemented; individual closure tracked separately |
 | M6 | Monitoring and observability | Planned |
 | M7 | AI-powered DevOps analysis | Planned |
 | M8 | Failure simulation and recovery | Planned |
@@ -186,7 +186,7 @@ The final demonstration should focus on a supported application's lifecycle from
 
 ### Documentation and collaboration policy
 
-Maintain the same README, architecture, project overview, Jenkins guide and infrastructure automation guide in both repositories. Extend common milestone guides as new components are implemented; preserve individual configurations and observed verification evidence in the two reference files. Use the same technical methodology and record genuine implementation differences explicitly. Each member validates and commits changes independently through their own feature branch and Pull Request workflow.
+Maintain the same README, architecture, project overview, Jenkins guide, infrastructure automation guide and Kubernetes deployment guide in both repositories after confirming implementation compatibility. Extend common milestone guides as new components are implemented; preserve individual configurations and observed verification evidence in the two reference files. Use the same technical methodology and record genuine implementation differences explicitly. Each member validates and commits changes independently through their own feature branch and Pull Request workflow.
 
 ### Related documentation
 
@@ -203,3 +203,9 @@ Maintain the same README, architecture, project overview, Jenkins guide and infr
 M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically. The deployment uses a dedicated bridge network, a container selected from an existing local image, configurable environment and host port, and health verification. Ansible runs in non-root Ubuntu under WSL and maintains a private operational JSON file. Dynamic identity checks connect Terraform outputs to actual Docker resources. Controlled failure, recovery and reproducibility are evaluated locally; individual evidence determines which experiments have passed. This is not cloud provisioning, Kubernetes deployment or AI remediation.
 
 See [infrastructure automation](infrastructure-automation.md).
+
+## 12. M5 Kubernetes deployment
+
+M5 deploys an existing local CI image independently of the M4 Terraform-managed container. The reference configuration uses a Namespace, ConfigMap, two-replica Deployment, ClusterIP Service, health probes, resource settings and rolling update strategy. Kustomize separates common manifests from the generated individual image selection. PowerShell automates validation, application and rollout checks; a separate verifier checks live configuration and application connectivity. Controlled experiments evaluate self-healing, manual scaling, invalid-image rollback, probe recovery, declarative convergence, repeatability and missing-image rejection. Consult individual evidence for actual outcomes.
+
+The current scope is a local single-node lab, not registry-backed continuous deployment, production high availability, integrated monitoring or AI-driven recovery. See [Kubernetes deployment guide](kubernetes-deployment.md).
