@@ -189,4 +189,20 @@ Both Ubuntu and docker-desktop distributions were running under WSL 2. The Ansib
 | M4 host URL | http://127.0.0.1:5001 |
 | Diff utility | C:\Program Files\Git\usr\bin\diff.exe |
 
-The M4 deployment remained healthy during final M5 acceptance. Jenkins was stopped during M5 work; the existing image was reused. The earlier Minikube profile was preserved. No new Jenkins build is required for documentation. See [M5 guide](kubernetes-deployment.md).
+The M4 deployment was healthy at the 14 December technical acceptance. Jenkins was stopped during M5 work; the existing image was reused. The earlier Minikube profile was preserved. No new Jenkins build is required for documentation. See [M5 guide](kubernetes-deployment.md).
+
+## 10. M5 merged implementation baseline (18 December 2026)
+
+| Setting | Verified value |
+|---|---|
+| Implementation PR | [#12](https://github.com/LaxmiSolanki/AI-DevOps-Platform-Laxmi/pull/12), merged |
+| Feature commit | `36806d0e7cbfe9852b24ae1034db463898c3ba92` |
+| Implementation main commit | `bbff931ad3ea87b38e5e86b6bcff764ad37d41fd` |
+| Previous main baseline | `c10eae25e22e2703f36da28f21602148229d643d` |
+| Final acceptance time | 2026-12-18 22:15:26 +05:30 |
+| Image | `ai-devops-platform:ci-18` |
+| Service ClusterIP | 10.106.48.114 |
+| Ready Pods / endpoints | 2 / 2 |
+| M4 container ID | `ab826dc309e40d40dbf9b90b7361b431b27d83d44e397cb8305e3390a4339325` |
+
+Both host health endpoints returned development/healthy at acceptance. Port forwarding is temporary. The implementation main revision above is the tested source baseline, not the future closure-documentation revision. See [verification results](verification-results.md) for individual acceptance and limitations.
