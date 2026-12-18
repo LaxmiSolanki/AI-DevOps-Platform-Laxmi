@@ -577,7 +577,7 @@ automation foundation for M5 - Kubernetes Deployment.
 
 ## 19. M5 technical verification (14 December 2026)
 
-M4 closure publication is established by main commit `c10eae2` (PR #11). M5 technical work is on `feature/m5-kubernetes-deployment`, based on that revision. M5 commit, push, PR and merge are pending at this documentation baseline.
+M4 closure publication is established by main commit `c10eae2` (PR #11). M5 technical work is on `feature/m5-kubernetes-deployment`, based on that revision. M5 commit, push, PR and merge were pending at this historical documentation baseline; see section 20 for subsequent results.
 
 | Check | Observed outcome |
 |---|---|
@@ -618,7 +618,7 @@ The initial M5.9.5 attempt stopped at baseline host connectivity before testing 
 | m5-final-automation-acceptance.txt | 4199 bytes |
 | m5-final-verification-output.txt | 4000 bytes |
 
-Final acceptance confirmed all seven preceding automation evidence files present and nonempty, including the separate second deployment and verification logs. Raw evidence is retained under ignored `kubernetes/evidence/`. The documentation review export confirms the actual six YAML files, two scripts and ignore rules. The exported text is not a byte-for-byte source hash inventory.
+Final automation acceptance confirmed the required automation evidence inventory. Separate second deployment and verification logs were also collected. Raw evidence is retained under ignored `kubernetes/evidence/`. The documentation review export confirms the actual six YAML files, two scripts and ignore rules. The exported text is not a byte-for-byte source hash inventory.
 
 ### Closure status
 
@@ -630,4 +630,68 @@ Final acceptance confirmed all seven preceding automation evidence files present
 - [ ] Main synchronization and final post-merge verification.
 - [ ] Common M5 Word guidebook.
 
-See [M5 guide](kubernetes-deployment.md). No claim of Upasana's individual results or M5 publication is made by this record.
+See [M5 guide](kubernetes-deployment.md). This checklist records the historical 14 December baseline; see section 20 for subsequent publication and verification. No claim of Upasana's individual results is made.
+
+## 20. M5 final merge and individual milestone acceptance (18 December 2026)
+
+### Implementation publication
+
+| Item | Verified result |
+|---|---|
+| Implementation PR | [#12](https://github.com/LaxmiSolanki/AI-DevOps-Platform-Laxmi/pull/12), merged into main |
+| Feature commit | `36806d0e7cbfe9852b24ae1034db463898c3ba92` |
+| Merged implementation commit | `bbff931ad3ea87b38e5e86b6bcff764ad37d41fd` |
+| Previous M4 main | `c10eae25e22e2703f36da28f21602148229d643d` |
+| Changed files | 15; 1397 insertions, 38 deletions |
+| Feature-to-main content comparison | Exit 0, identical trees |
+| Local/remote main divergence | 0 / 0 |
+| Working tree | Clean at acceptance |
+
+### Final acceptance
+
+Acceptance evidence timestamp: 2026-12-18 22:15:26 +05:30.
+
+| Check | Observed result |
+|---|---|
+| Pre-commit review (14 December) | 29/29 |
+| Final post-merge consolidated acceptance | 30/30, zero failures |
+| Kubernetes application verification | 31/31, zero failures, exit 0 |
+| Python regression test | 1/1 passed, 0.34 seconds in final acceptance |
+| Tracked Kubernetes source files | 8/8 |
+| Milestone documentation files | 6/6 present |
+| Repository protection | No ignored files tracked; generated overlay and raw evidence excluded |
+| Previous milestone implementation | Unchanged |
+| Kubernetes node | Ready |
+| Ready application Pods / endpoints | 2 / 2 |
+| Service ClusterIP | 10.106.48.114 |
+| Image | ai-devops-platform:ci-18 |
+| Temporary probe experiment Pods | None |
+| Server-side strict dry-run | All four resources unchanged |
+| Declarative diff | Exit 0 |
+| M4 original container | Identity preserved, running and healthy |
+| Terraform state | All three expected entries preserved |
+| M4 and M5 HTTP health | Both development/healthy |
+
+The two application Pods (suffixes `ql4sm` and `x5swb`) were Running and Ready, each with eight historical restarts. Their runtime image identifiers contained digest `sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51`. The historical restart causes were not fully established. M4 was initially unavailable after startup; starting the existing container restored health without recreation. Its original identity was verified at final acceptance.
+
+The first consolidated acceptance recorded 29/30 because the verification summary was not captured by the parent script, although application verification passed 31/31. Redirecting PowerShell information output with `6>&1` into `Tee-Object` corrected the capture. The corrected run and saved summary establish 30 distinct successful acceptance checks. No committed implementation changes were required.
+
+### Local evidence
+
+- `kubernetes/evidence/m5-final-milestone-acceptance.txt`: consolidated final report.
+- `kubernetes/evidence/m5-final-main-application-verification.txt`: captured application verification summary.
+- `kubernetes/evidence/m5-final-milestone-acceptance.ps1`: individual acceptance script, tied to the implementation revision.
+
+Raw evidence remains local and ignored. These are point-in-time results, not a guarantee of uninterrupted availability or production readiness. GitHub PR #12 showed no automated checks; local tests and verification are the evidence for acceptance.
+
+### Individual closure status
+
+- [x] Technical implementation and controlled recovery experiments verified.
+- [x] Documentation adoption and final pre-commit review completed.
+- [x] Implementation committed, pushed, reviewed and merged through PR #12.
+- [x] Main synchronized and final post-merge acceptance completed.
+- [ ] Publish this closure record through a documentation-only PR and verify final main synchronization.
+- [ ] Confirm common documentation compatibility with Upasana's actual implementation.
+- [ ] Prepare the common M5 Word guidebook.
+
+Laxmi's M5 technical implementation and individual acceptance are complete. Formal documentation closure is pending publication of this record. The common documentation remains member-neutral until coordinated verification. M6 monitoring integration is subsequent work; registry integration, automated Jenkins-triggered deployment, multi-node availability, production security and AI-assisted remediation are not established by M5.
