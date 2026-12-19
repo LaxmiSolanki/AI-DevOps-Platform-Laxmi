@@ -2,11 +2,11 @@
 
 AI DevOps Platform — Common implementation guide for Laxmi Solanki and Upasana Parmar
 
-Technical baseline: 12 December 2026. This file is identical in both repositories. Local settings and actual evidence belong in [environment-profile.md](environment-profile.md) and [verification-results.md](verification-results.md), respectively (created in M3.9.6).
+Technical baseline: M3 CI implementation and M4 integration, 13 December 2026. This is common documentation intended to be identical in both repositories. Local settings and actual evidence belong in [environment-profile.md](environment-profile.md) and [verification-results.md](verification-results.md), respectively (created in M3.9.6).
 
 ## 1. Purpose and scope
 
-M3 establishes continuous integration for the Flask reference workload: GitHub checkout, configuration validation, environment checks, isolated pytest execution and local Docker image creation. Builds are manually triggered in Jenkins; automated deployment, registry publication, webhooks, AI diagnosis and remediation are not part of the verified implementation.
+M3 establishes continuous integration for the Flask reference workload: GitHub checkout, configuration validation, environment checks, isolated pytest execution and local Docker image creation. Builds are manually triggered in Jenkins; automated deployment triggered by Jenkins, registry publication, webhooks, AI diagnosis and remediation are not part of the M3 implementation. M4 adds a separate operator-initiated local deployment workflow that consumes the M3 image.
 
 ## 2. Prerequisites
 
@@ -143,7 +143,9 @@ In Jenkins, create a Pipeline job named `ai-devops-platform-ci`. Under Pipeline 
 
 ## 7. Final Jenkinsfile
 
-The complete listing below is the uploaded Laxmi Jenkinsfile, with line endings normalized. Both implementations use the same pipeline logic. The other verified variant uses lowercase `dockerfile` instead of `Dockerfile` in exactly two places: the `DOCKERFILE_PATH` parameter default and its environment fallback. Select the case of your tracked root application file before using the example. Do not rename a working file or replace a verified Jenkinsfile during documentation work.
+The complete listing below represents the shared M3 Jenkins pipeline logic, with line endings normalized. Earlier implementations used different application Dockerfile naming conventions. The common reference uses uppercase `Dockerfile` for both the `DOCKERFILE_PATH` parameter default and its environment fallback. Consult individual verification records for the tested fallback correction and build numbers.
+
+Always use the exact case of the tracked root application Dockerfile in the respective repository. Linux paths are case-sensitive. Consult the individual environment profile and verification results for repository-specific configuration and tested revisions. Do not rename a working file or replace a verified Jenkinsfile during documentation work.
 
 ```groovy
 pipeline {
@@ -350,7 +352,7 @@ pipeline {
 }
 ```
 
-The tracked [Jenkinsfile](../Jenkinsfile) is authoritative for each repository. The two case variants are intentional; this is a common reference listing, not a new pipeline implementation.
+The tracked [Jenkinsfile](../Jenkinsfile) is authoritative for each repository. Historical case variants are documented in the individual records; this is a common reference listing, not a new pipeline implementation.
 
 ## 8. Stage explanations
 
@@ -396,7 +398,9 @@ Compare the revision label with the checked-out Git commit, not blindly with a n
 
 ### Optional runtime smoke test (M3.10)
 
-Both members verified earlier M3.6 images at the HTTP endpoints. For final runtime and closure results, consult the individual verification records. Use the actual successful tag from the preceding step. Check port 5000 and container name availability first; if either is occupied, stop and resolve the conflict without deleting unrelated resources.
+Both members verified earlier M3.6 images at the HTTP endpoints. Subsequent runtime verification is recorded separately in each repository's individual verification results.
+
+Use the actual successful image tag from the preceding step. Check port 5000 and container name availability first; if either is occupied, stop and resolve the conflict without deleting unrelated resources. A successful image build alone does not establish runtime application behavior.
 
 ```powershell
 $SmokeContainer = 'ai-devops-platform-m3-smoke'
@@ -447,11 +451,75 @@ Restrict Jenkins access, maintain authentication, keep secrets out of logs and G
 
 ## 14. Milestone status
 
-M3.1–M3.8 establish the technical CI foundation. Both members have successful final default-parameter builds; consult individual evidence for the exact scope of verified experiments. M3 documentation and closure are recorded in the individual verification files. The current implementation is a CI foundation, not automated production CD or AI-powered remediation.
+M3.1–M3.8 establish the technical CI foundation, including automated testing, configuration validation and Docker image generation. Both members have successful default-parameter builds; consult their individual verification records for the exact scope of verified experiments.
 
-Related documentation: [README](../README.md), [architecture](architecture.md), [project overview](project-overview.md), [environment profile](environment-profile.md), [verification results](verification-results.md).
+M3 is the completed CI foundation on which the M4 reference implementation builds. Individual pull requests, merge commits, runtime checks and any outstanding verification items belong in the individual verification records. This common guide does not certify identical individual results or fresh-job initialization. The implementation remains local CI, not automated production CD or AI-powered remediation.
 
+## 15. M4 integration — consume the existing CI artifact
 
-## 15. Handoff to M4
+M4 separates application artifact creation from infrastructure provisioning and configuration management. Jenkins continues to build and test the image; Terraform creates the dedicated Docker network and application container, while Ansible prepares an operational configuration manifest and verifies the deployed environment. The operator starts M4 independently from Windows PowerShell. No Jenkinsfile changes, new Jenkins stage or running Jenkins controller are required to deploy an already available image.
 
-M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically. Select a successful local CI image with a nonempty revision label and compatible port-5000 health check. Record the tag, image ID and checkout revision individually. Set `app_image` in the ignored M4 `terraform.tfvars`. The M4 Docker data source resolves the tag to an image ID. Ansible checks the selected tag and deployed identity. Do not overwrite a selected tag during deployment or prune the image. No Jenkinsfile change is needed for this handoff. See [infrastructure automation](infrastructure-automation.md).
+```text
+GitHub -> Jenkins checkout -> validation -> pytest -> Buildx --load
+                                              |
+                                    successful local image
+                                              |
+Operator -> deploy-platform.ps1 -> Terraform network + container
+                               -> export-ansible-vars.ps1 -> JSON
+                               -> WSL run-ansible.sh -> Ansible verification
+                               -> final Terraform plan + HTTP health
+```
+
+### Select and inspect the CI artifact
+
+From the repository root in PowerShell, select an actual successful build tag recorded in your individual verification results. Do not assume the build number is shared between members.
+
+```powershell
+$ImageTag = Read-Host 'Enter the verified local Jenkins image tag'
+$RawImage = docker image inspect $ImageTag
+if ($LASTEXITCODE -ne 0) { throw 'Selected image is unavailable.' }
+$Image = ($RawImage | Out-String | ConvertFrom-Json)[0]
+$Image.Id
+$Image.Config.Labels.'org.opencontainers.image.revision'
+$Image.Config.Env
+$Image.Config.Healthcheck
+```
+
+Confirm the image ID, revision label, expected application port 5000 and health check against the successful build evidence. The CI artifact must be available in the same Linux Docker engine used by Terraform and WSL. A build-number tag is not immutable; retain the recorded ID and revision for traceability. Do not silently replace a missing artifact with an unrelated tag.
+
+### Configure and execute M4
+
+Follow [Infrastructure Automation](infrastructure-automation.md) for prerequisites, Terraform initialization and local configuration. If the individual `infrastructure/terraform/terraform.tfvars` file does not exist, create it from `terraform.tfvars.example` as described there. Set `app_image` to the verified local image tag and use the appropriate Docker endpoint. Preserve existing local settings and never commit this file.
+
+After completing the M4 prerequisites, run from the repository root (replace `Ubuntu` if your configured WSL distribution differs):
+
+```powershell
+& ".\infrastructure\scripts\deploy-platform.ps1" -WslDistribution Ubuntu -PlanOnly
+"Plan-only exit code: $LASTEXITCODE"
+```
+
+Review the proposed changes, then run the full workflow:
+
+```powershell
+& ".\infrastructure\scripts\deploy-platform.ps1" -WslDistribution Ubuntu
+"Deployment exit code: $LASTEXITCODE"
+```
+
+Approve with `APPLY` only when the fresh plan matches the intended dedicated M4 resources. For default local settings, the application is available at `http://127.0.0.1:5001` and `/health` returns healthy status and the selected environment. The script exports Terraform outputs for Ansible, verifies image and resource identities, and requires a final no-change plan. See the infrastructure guide for configurable values, offline provider setup, failure experiments and safety precautions.
+
+### Ownership and limitations
+
+| Component | Responsibility |
+|---|---|
+| Jenkins | Source checkout, CI validation, tests and local image creation |
+| Terraform | Dedicated network, container and runtime settings |
+| Ansible | Operational manifest, configuration assertions and application verification |
+| PowerShell and WSL scripts | Operator-approved orchestration and exit-code handling |
+
+Keep Jenkins jobs, images, volumes and previous milestone resources separate from the dedicated M4 lifecycle. Do not run Docker pruning or expose the Docker daemon to an insecure TCP endpoint. The M4 manifest is not Flask runtime configuration. Recovery is operator-approved, not autonomous self-healing. Local infrastructure reproducibility assumes installed prerequisites and an available CI image; it is not a fresh-machine or byte-identical image-build guarantee. Terraform provider refresh may have side effects, so plan-only mode is not a blanket guarantee against provider-side mutations. Individual experiment evidence belongs in the verification records, not this common guide.
+
+Related documentation: [README](../README.md), [architecture](architecture.md), [project overview](project-overview.md), [infrastructure automation](infrastructure-automation.md), [environment profile](environment-profile.md), [verification results](verification-results.md).
+
+## 16. M5 image handoff
+
+M5 consumes an existing local CI image, resolved from Terraform outputs or explicitly selected by full tag. Verify the image ID and revision label against the actual CI artifact; the label alone does not prove reproducibility. M5 uses `imagePullPolicy: Never` and operator-initiated PowerShell deployment, not automatic Jenkins CD. M4 remains independent. See [M5 guide](kubernetes-deployment.md).

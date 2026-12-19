@@ -695,3 +695,51 @@ Raw evidence remains local and ignored. These are point-in-time results, not a g
 - [ ] Prepare the common M5 Word guidebook.
 
 Laxmi's M5 technical implementation and individual acceptance are complete. Formal documentation closure is pending publication of this record. The common documentation remains member-neutral until coordinated verification. M6 monitoring integration is subsequent work; registry integration, automated Jenkins-triggered deployment, multi-node availability, production security and AI-assisted remediation are not established by M5.
+
+---
+
+## M5 common reconciliation — verification update (19 December 2026)
+
+### Baseline and scope
+
+Branch `feature/m5-common-reconciliation`, original HEAD `186ad211f359d5d4409ed8b0f473f364905dc36e`, explicit image `ai-devops-platform:ci-18`. This section supersedes earlier current-state descriptions without changing historical results.
+
+### Implementation and regression acceptance
+
+| Check | Recorded result |
+|---|---|
+| Common source migration | 79/79 |
+| Deployment preflight | 31/31 |
+| Final deployment checks | 7/7 |
+| Runtime verification | 88/88 |
+| Stability | 12/12 samples |
+| Original namespace retirement | Passed |
+| Final migration acceptance | 88/88 |
+| Automation regression | Passed |
+| Configuration refresh | Passed |
+| Alternate image rollout and rollback | 15/15 sampled availability observations |
+| Independent startup/readiness | Passed |
+| Missing ConfigMap | Same-Pod recovery passed |
+| Missing Secret | Same-Pod recovery passed |
+| Selector mismatch | 12/12 network assertions |
+| Historical evidence | 11/11 hashes matched |
+| Supplementary acceptance | 7/7 records valid |
+| Final production verifier | 88/88; actual exit 0 |
+
+### Evidence integrity and preservation
+
+All 12 common source fingerprints matched. Two ready Pods and two matching endpoints were verified; M4 identity and health were preserved. Temporary port-forward was cleaned up. Git baseline was unchanged. Local evidence reference: `R7I-20261219-214740-711` under `M5-Common-Reconciliation-Evidence`.
+
+### Limitations and closure status
+
+These are recorded point-in-time results, not a new live audit. Historical evidence hashes match the reviewed archive; newer fingerprints establish an integrity baseline at acceptance. Isolated experiments do not establish continuous availability or production authentication. The Secret demonstrates configuration injection, not authentication. Single-node local operation, registry integration, monitoring, AI remediation and production hardening remain limitations or future work. Common documentation installation, team equivalence, Git closure and the common Word guidebook remain pending.
+
+## M5-R.9 final local acceptance
+
+- Common source: 12/12; common documentation: 6/6; individual documentation: 2/2.
+- Kubernetes production verifier: 88/88, exit 0; two ready replicas with zero restarts at verification.
+- Initial wrapper exit 1: global Python lacked pytest. Activating the existing venv resolved the blocker; supplementary pytest: 1 passed in 0.82s, exit 0.
+- Original M4 container identity preserved; running, healthy, HTTP health development/healthy. No port 5002 listener reported after verification.
+- Final integrity script exit 0; original branch and commit preserved. Git whitespace check exit 0 in supplementary verification.
+- Regression covered existing runtime and image, not fresh Jenkins, Terraform or Ansible execution.
+- R.9 team acceptance completed from submitted records; Git integration remains pending.

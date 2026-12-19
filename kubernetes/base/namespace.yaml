@@ -1,8 +1,9 @@
-
 apiVersion: v1
 kind: Namespace
 
 metadata:
-  name: ai-devops-platform
+  name: ai-devops
   labels:
+    app.kubernetes.io/name: ai-devops-platform
     app.kubernetes.io/part-of: ai-devops-platform
+    app.kubernetes.io/managed-by: kustomize

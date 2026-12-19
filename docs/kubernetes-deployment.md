@@ -1,296 +1,328 @@
-# Milestone 5 — Kubernetes Deployment
+# AI DevOps Platform — Kubernetes Deployment (M5)
 
-Shared implementation guide for Laxmi Solanki and Upasana Parmar. Baseline: 14 December 2026. This guide describes the reviewed Laxmi implementation; compare the other repository's resource names, selectors and scripts before adopting it unchanged. Individual settings and observed outcomes belong in [environment profile](environment-profile.md) and [verification results](verification-results.md). The tracked implementation is authoritative.
+**Shared technical reference.** Use identical common source and documentation in both repositories. Record installed versions, selected image IDs, timings, resource identities, experiment outcomes and merge status in [environment profile](environment-profile.md) and [verification results](verification-results.md). The tracked manifests and scripts are authoritative. Technical implementation and individual milestone closure are distinct.
 
-## 1. Objectives and prerequisites
+## 1. Objectives and scope
 
-Reuse an existing successful Jenkins image without rebuilding it. Deploy the Flask reference workload declaratively, verify internal and host connectivity, demonstrate controlled recovery and repeatability, and reject unavailable images before modifying deployment configuration.
+Deploy the existing Flask CI artifact to local Kubernetes; verify networking, configuration, probes, resource management, native recovery, rolling updates and reproducibility. M5 is operator-initiated deployment, not automatic Jenkins CD. M4 remains a separate Terraform-managed Docker deployment. Monitoring and AI-assisted diagnosis are later milestones.
 
-Use Windows PowerShell, Git, VS Code, Docker Desktop in Linux mode, its single-node kubeadm Kubernetes cluster, kubectl with Kustomize support, and an existing compatible local image. Preserve M4 and other Docker resources. Check available RAM, disk and CPU before enabling Kubernetes. Exact software versions and image tags belong in the individual environment profile. Do not reset an existing cluster or delete another context to follow this guide.
+## 2. Prerequisites
 
-## 2. Architecture
+- Windows PowerShell 5.1, Git for Windows (including GNU `diff.exe`), Docker Desktop in Linux container mode, working WSL2 backend, `kubectl` with Kustomize support.
+- Docker Desktop Kubernetes using the kubeadm single-node configuration and a local image store accessible to Kubernetes. Verify actual compatibility before deployment; do not switch image stores or reset a working cluster merely to match another installation.
+- Existing successful `ai-devops-platform:ci-<build-number>` Linux/amd64 image; Terraform and initialized M4 state for default image resolution. Explicit image selection avoids the Terraform dependency in the scripts.
+- Sufficient free RAM and disk space. Preserve Jenkins storage, M4 resources and existing images. Stop unused workloads only with operator approval.
+
+## 3. Architecture
 
 ```mermaid
 flowchart TD
-    A[Local CI artifact] --> B[PowerShell deployment]
-    C[Base manifests] --> D[Common local overlay]
-    D --> E[Generated image overlay]
-    B --> E
-    E --> F[Render and validate]
-    F --> G[Namespace and workload apply]
-    G --> H[Deployment and ReplicaSet]
-    I[ConfigMap] --> H
-    H --> J[Two Pods]
-    K[ClusterIP Service] --> J
-    L[Windows loopback port forward] --> K
-    J --> M[Health probes and read-only verification]
-    A --> N[Separate M4 Docker deployment]
+    G[GitHub source] --> J[Jenkins CI tests and Buildx]
+    J --> I[Local versioned image]
+    I --> M[M4 Terraform Docker container]
+    I --> D[M5 Deployment]
+    O[Operator PowerShell] --> K[Kustomize public manifests]
+    K --> D
+    O --> S[Local Secret reconciliation]
+    S --> D
+    C[ConfigMap] --> D
+    D --> R[ReplicaSet]
+    R --> P[Application Pods]
+    V[ClusterIP Service] --> P
+    U[Loopback port-forward] --> V
+    P --> H[HTTP health probes]
 ```
 
-Kubernetes owns the M5 workload lifecycle; Terraform remains responsible for the separate M4 Docker container and network. Jenkins produces local images but does not trigger either deployment automatically.
+Text equivalent: CI creates a local image; M4 and M5 independently consume it. The M5 operator invokes PowerShell to validate public configuration and reconcile the Secret, then deploys the workload. The Deployment controls ReplicaSets and Pods; the Service selects ready application Pods. Port-forwarding provides temporary host access, not a permanent external endpoint.
 
-## 3. Prepare the cluster and branch
+## 4. Source layout
 
-In Docker Desktop, enable Kubernetes using the kubeadm single-node option if available in the installed version. Wait for initialization to finish. Use the Docker Desktop context explicitly, not a previous Minikube or remote context. Preserve existing profiles and resources.
+```text
+kubernetes/
+  base/
+    namespace.yaml
+    configmap.yaml
+    deployment.yaml
+    service.yaml
+    kustomization.yaml
+  overlays/
+    local/kustomization.yaml
+    local-runtime/                 # generated, ignored
+  examples/secret.example.yaml
+  scripts/deploy-kubernetes.ps1
+  scripts/verify-kubernetes.ps1
+  evidence/                        # local, ignored
+```
+
+Track the seven YAML files and two scripts. The base declares namespace and public resources; local references the base. The generated runtime overlay records the selected image and local Secret. The deployment script renders and applies public resources separately from Secret creation. Never apply the placeholder base or example Secret directly.
+
+## 5. Cluster setup and baseline
+
+Enable Kubernetes in Docker Desktop settings using kubeadm where available; wait until running. UI labels vary by installed version. From the repository root:
 
 ```powershell
 docker context show
-docker version
-kubectl config get-contexts
-kubectl --context=docker-desktop get nodes
-kubectl --context=docker-desktop get pods -n kube-system
-kubectl --context=docker-desktop get --raw=/readyz
-kubectl --context=docker-desktop get storageclass
-python -m pytest -v
-git status
+docker info --format '{{.OSType}}'
+kubectl config current-context
+kubectl --context=docker-desktop version
+kubectl --context=docker-desktop get nodes -o wide
+kubectl --context=docker-desktop get pods -A
+kubectl --context=docker-desktop get --raw='/readyz'
 ```
 
-Expect a Ready node, working system components including CoreDNS, API response `ok`, and passing local regression. If cluster setup fails, inspect Docker Desktop diagnostics and existing workloads before considering a reset; a reset destroys Kubernetes state. Do not use it as a routine repair.
+Expected: Docker context `desktop-linux`, Linux engine, Kubernetes context `docker-desktop`, one Ready node, healthy system Pods and ready API. Inspect node pressure and available resources with `kubectl --context=docker-desktop describe node`. Do not reset Kubernetes or delete unrelated profiles. Verify M4 health independently before continuing.
 
-For new milestone authoring only, start with clean, synchronized main:
+## 6. Image selection and traceability
+
+The Deployment uses `imagePullPolicy: Never`. Kubernetes must use the application image already available in the local container runtime. If the requested image is unavailable, the container cannot start and may report `ErrImageNeverPull`. This policy supports the local M5 deployment without requiring a container registry.
+
 
 ```powershell
-git switch main
-git pull --ff-only origin main
-git switch -c feature/m5-kubernetes-deployment
-New-Item -ItemType Directory -Force -Path kubernetes/base,kubernetes/overlays/local,kubernetes/scripts,kubernetes/evidence
+$TF = '-chdir=infrastructure/terraform'
+$ImageTag = terraform $TF output -raw application_image
+if ($LASTEXITCODE -ne 0) { throw 'Image output unavailable' }
+$ExpectedID = terraform $TF output -raw application_image_id
+if ($LASTEXITCODE -ne 0) { throw 'Image identity unavailable' }
+$LocalID = docker image inspect $ImageTag --format '{{.Id}}'
+if ($LASTEXITCODE -ne 0 -or $LocalID -cne $ExpectedID) { throw 'Image mismatch' }
+docker image inspect $ImageTag --format '{{.Os}}/{{.Architecture}}'
+docker image inspect $ImageTag --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
 ```
 
-If the branch and files already exist, preserve them and verify the branch instead of recreating them.
+Compare revision label with the Jenkins checkout revision, not necessarily current HEAD. For explicit selection use an existing supported tag, not `unconfigured`. The image pull policy `Never` prohibits registry pulls; missing local images fail rather than silently downloading. Local image identity is not proof of bit-for-bit build reproducibility.
 
-## 4. Source layout and configuration
+## 7. Namespace
 
-| Path | Responsibility |
-|---|---|
-| [namespace.yaml](../kubernetes/base/namespace.yaml) | Dedicated application namespace |
-| [configmap.yaml](../kubernetes/base/configmap.yaml) | Non-secret runtime configuration |
-| [deployment.yaml](../kubernetes/base/deployment.yaml) | Replicas, image, ports, resources, probes and security settings |
-| [service.yaml](../kubernetes/base/service.yaml) | Internal ClusterIP routing |
-| [base kustomization](../kubernetes/base/kustomization.yaml) | Four resources |
-| [common overlay](../kubernetes/overlays/local/kustomization.yaml) | Shared local customization |
-| [deployment script](../kubernetes/scripts/deploy-platform.ps1) | Generate, validate, apply and wait |
-| [verification script](../kubernetes/scripts/verify-platform.ps1) | Live-state and functional checks |
+`ai-devops` isolates application resources logically, not as a complete security boundary. The deployment script creates it when absent and waits for Active. Inspect using `kubectl --context=docker-desktop get namespace ai-devops`. Namespace deletion removes all namespaced resources, including rollout history; never use it for ordinary updates.
 
-The generated `kubernetes/overlays/local-generated/kustomization.yaml` and raw evidence are ignored. Do not deploy the base or common local overlay directly: they contain the placeholder image. The scripts use `docker-desktop`, namespace and Deployment/Service `ai-devops-platform`, container `platform`, ConfigMap `platform-config`, selector `app.kubernetes.io/name=ai-devops-platform`, and the local repository name `ai-devops-platform`.
+## 8. Deployment
 
 | Setting | Value |
 |---|---|
-| Replicas / revision history | 2 / 5 |
-| Strategy | RollingUpdate; maxSurge 1, maxUnavailable 0 |
-| APP_ENV / APP_PORT | development / 5000 |
-| Service | ClusterIP; port 5000; named target port http |
-| Image pull policy | Never |
-| CPU request / limit | 100m / 500m |
-| Memory request / limit | 64Mi / 256Mi |
-| Termination grace | 30 seconds |
-| Security | Token automount disabled; privilege escalation disabled; all capabilities dropped; RuntimeDefault seccomp |
+| Name / container | `ai-devops-platform` / `application` |
+| Replicas | 2 |
+| Image | `ai-devops-platform:unconfigured` (replaced before apply) |
+| Pull policy | Never |
+| Strategy | RollingUpdate, maxSurge 1, maxUnavailable 0 |
+| Revision history limit | 5 |
+| Progress deadline / min ready | 180 s / 5 s |
+| Termination grace | 30 s |
+| Service account token | automount disabled |
+| Privilege escalation | false |
+| Linux capabilities | drop ALL; no added capabilities |
+| Seccomp | RuntimeDefault |
 
-Requests guide scheduling; limits constrain runtime resource use. The startup probe allows initialization before the other probes operate. Readiness governs eligibility for Service traffic; liveness can restart an unhealthy container. All three use HTTP `/health` on named port `http`.
+The selector matches application name and component labels in the Pod template. Do not change immutable selectors in place. Deployment controls ReplicaSets, which maintain desired Pod count. A rollout deadline reports failure but does not automatically roll back.
 
-| Probe | Period | Timeout | Failure threshold |
-|---|---:|---:|---:|
-| Startup | 5s | 3s | 12 |
-| Readiness | 5s | 3s | 3 |
-| Liveness | 10s | 3s | 3 |
+## 9. Service and networking
 
-## 5. Select the image and deploy
-
-From the repository root:
+`ai-devops-platform-service` is ClusterIP, TCP 5000 to named container port `http` (5000). DNS name: `ai-devops-platform-service.ai-devops.svc.cluster.local`. EndpointSlices expose selected Pod addresses and readiness.
 
 ```powershell
-docker images ai-devops-platform
-$ImageTag = Read-Host 'Enter your successful CI tag only'
-$Image = "ai-devops-platform:${ImageTag}"
-docker image inspect $Image --format '{{.Id}}'
-docker image inspect $Image --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+kubectl --context=docker-desktop -n ai-devops get svc,endpointslice
+kubectl --context=docker-desktop -n ai-devops port-forward --address=127.0.0.1 service/ai-devops-platform-service 5002:5000
 ```
 
-Compare the revision label with the original Jenkins checkout, not a newer documentation commit. Check that the Docker engine and Kubernetes runtime can use the same local artifact. Use a verified CI-style tag, not the literal placeholder or reserved experiment tag.
+In a second terminal:
 
 ```powershell
-.\kubernetes\scripts\deploy-platform.ps1 -ImageTag $ImageTag
-$LASTEXITCODE
-```
-
-The script accepts mandatory `ImageTag`, `Context` (only docker-desktop supported) and `TimeoutSeconds` (default 180, range 30–900). It validates commands and API readiness, inspects the local image, generates the ignored overlay, renders and checks image and resource kinds, runs strict client dry run, creates/updates the namespace, runs strict server dry run, applies and waits for rollout, then checks image and two updated available replicas. Exit 0 means success; exit 1 means caught failure. Do not continue after failure without inspecting its cause. Namespace application precedes server validation, so this is not an atomic operation.
-
-```powershell
-kubectl --context=docker-desktop kustomize .\kubernetes\overlays\local-generated
-kubectl --context=docker-desktop get deployment,replicasets,pods,service -n ai-devops-platform -o wide
-kubectl --context=docker-desktop get endpointslices -n ai-devops-platform -l kubernetes.io/service-name=ai-devops-platform
-```
-
-Expect two available/updated replicas, two ready Pods and two ready endpoints. The actual IPs, UIDs and revision numbers vary.
-
-## 6. Verify application and networking
-
-In a separate terminal:
-
-```powershell
-kubectl --context=docker-desktop port-forward service/ai-devops-platform 5002:5000 -n ai-devops-platform --address=127.0.0.1
-```
-
-Keep the session running. If the port is occupied, inspect the listener before choosing another local port; do not terminate unrelated processes. Verify from the original terminal:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:5002/
+(Invoke-WebRequest http://127.0.0.1:5002/ -UseBasicParsing).Content
 Invoke-RestMethod http://127.0.0.1:5002/health
-.\kubernetes\scripts\verify-platform.ps1 -ImageTag $ImageTag -CheckLocalAccess
-$LASTEXITCODE
 ```
 
-Expect home text `AI DevOps Platform is running`, healthy JSON with environment development and 31 passing checks (30 without host access), exit 0. The script accepts `ExpectedReplicas` (default 2, range 1–10), `CheckLocalAccess` and `LocalPort` (default 5002). The deployment script itself always expects two replicas. Verification includes 18 baseline checks, six per ready Pod and one optional host check. It validates matching ready endpoint target UIDs, DNS and internal HTTP connectivity. Runtime image ID presence is not a general proof of artifact identity; inspect runtime IDs separately and distinguish image configuration from manifest digests. Port forwarding targets a selected backing Pod and does not demonstrate Service load balancing.
+Expected root `AI DevOps Platform is running`; health HTTP 200 with status `healthy` and environment `development`. Stop port-forward with Ctrl+C. If port 5002 is occupied, choose a free local port. Port-forward selects a Pod; independent in-cluster DNS/Service tests are performed by the verification script.
 
-If M5 host access fails but Pods and endpoints remain healthy, check the local listener and restore forwarding if absent. M4 uses its independently configured host port (default 5001). Do not restart the cluster for a stopped port-forward process.
+## 10. ConfigMap
 
-## 7. Controlled recovery experiments
-
-Perform only on the dedicated local workload with a healthy baseline and preserved evidence. Do not repeat completed experiments just for documentation. Stop on unexpected outcomes; inspect state before recovery. Keep a separate terminal for port forwarding and restart forwarding if its selected Pod is deleted.
+`ai-devops-platform-config` supplies `APP_ENV=development` and `APP_PORT=5000` through `envFrom`. Environment variables are captured at container startup. Updating the ConfigMap does not update existing process environment. Prefer an isolated temporary namespace and synthetic configuration for refresh experiments. Observe that an existing process retains its old environment after a ConfigMap or Secret update, then recreate the test Pod and verify the new values. Restore and recreate again; clean up only the test namespace. Do not change port independently of Service and probes.
 
 ```powershell
-$Context = 'docker-desktop'
-$Namespace = 'ai-devops-platform'
-$Deployment = 'ai-devops-platform'
-$Selector = 'app.kubernetes.io/name=ai-devops-platform'
+kubectl --context=docker-desktop -n ai-devops rollout restart deployment/ai-devops-platform
+kubectl --context=docker-desktop -n ai-devops rollout status deployment/ai-devops-platform --timeout=240s
 ```
 
-### Pod self-healing
+## 11. Secret management
 
-Record both Pod UIDs and container IDs, then select one specific application Pod from the inventory. Delete only that Pod:
+The Opaque Secret `ai-devops-platform-secret` supplies `APP_SECRET_KEY` through `secretKeyRef`. The example contains only `REPLACE_WITH_LOCAL_SECRET`. Automation generates 32 cryptographically random bytes encoded as a 44-character Base64 string when needed. This is synthetic configuration; the current application does not use it for authentication.
+
+| Local Secret | Cluster Secret | Deployment behavior |
+|---|---|---|
+| Absent | Absent | Generate local credential and create cluster Secret |
+| Present | Absent | Reuse local credential and create cluster Secret |
+| Present | Present, matching | Preserve both |
+| Absent | Present | Stop; restore correct local file |
+| Present | Present, mismatched | Stop; no automatic rotation |
+
+Base64 is not encryption. Protect local plaintext and Kubernetes access. Do not print raw Secret YAML/JSON, full runtime renders, environment dumps or credential hashes. Rotation is a separate approved operation: securely back up the old local credential, prepare a new random value using the example structure, update the matching cluster Secret without printing content, restart the workload and verify consistency. Restore the old matching pair if recovery is required. Never commit either credential or backup.
+
+## 12. Probes
+
+The Deployment defines three Kubernetes container probe fields:
+
+| YAML field | Purpose |
+|---|---|
+| `startupProbe` | Confirms successful application startup before readiness and liveness probes take effect. |
+| `readinessProbe` | Determines whether the Pod is ready to receive Service traffic. Failure removes it from the ready endpoint set without directly restarting the container. |
+| `livenessProbe` | Detects an unhealthy running container and triggers a container restart after the configured failure threshold. |
+
+All three probes use the application `/health` HTTP endpoint through the named `http` container port.
+
+
+All probes use HTTP `/health` on named port `http`.
+
+| Probe | Initial delay | Period | Timeout | Failure threshold | Success threshold |
+|---|---:|---:|---:|---:|---:|
+| Startup | 0 | 5 s | 3 s | 12 | 1 |
+| Readiness | 0 | 5 s | 3 s | 3 | 1 |
+| Liveness | 0 | 10 s | 3 s | 3 | 1 |
+
+Startup gates the other probes; readiness controls Service eligibility; liveness and startup failures can trigger container restart. Probe timing is not an exact outage guarantee. Docker HEALTHCHECK is separate from Kubernetes probes. Inspect Pod conditions, restart counts and events; exit 137 alone does not establish OOM.
+
+## 13. Scaling and resources
+
+Each container requests 100m CPU and 64Mi memory, with limits 250m CPU and 128Mi memory. Requests influence scheduling; CPU limits may throttle and memory limits may cause termination. QoS is Burstable. Check capacity before scaling; the reference experiment uses at most three replicas.
 
 ```powershell
-kubectl --context=$Context get pods -n $Namespace -l $Selector -o wide
-$TargetPod = Read-Host 'Enter the exact selected application Pod name'
-kubectl --context=$Context delete pod $TargetPod -n $Namespace
-kubectl --context=$Context rollout status deployment/$Deployment -n $Namespace --timeout=180s
+kubectl --context=docker-desktop -n ai-devops scale deployment/ai-devops-platform --replicas=3
+kubectl --context=docker-desktop -n ai-devops rollout status deployment/ai-devops-platform --timeout=240s
+kubectl --context=docker-desktop -n ai-devops get pods -o wide
+kubectl --context=docker-desktop -n ai-devops get endpointslice
 ```
 
-Wait for two ready Pods and two ready endpoints. Verify one replacement and preservation of the other Pod; sample health of the surviving Pod and internal Service. Restore host forwarding if needed. This is not a proof of uninterrupted availability.
+Scale to three only if capacity permits. Restore two using the deployment script. Manual scaling differs from the common baseline, so full verification may fail its final drift check even with `-ExpectedReplicas 3`. No HPA or metrics server is required or claimed.
 
-### Manual scaling
+## 14. Native self-healing
+
+With explicit approval, delete one selected application Pod gracefully, observe replacement by the same ReplicaSet and verify health. At one replica, a temporary absence of ready endpoints is possible. At two replicas, preserve the other ready Pod and observe recovery. Use an independent HTTP monitor when measuring availability; sampled success is not proof of continuous zero downtime. Restore the baseline using deployment automation. Never delete all Pods or unrelated resources for this experiment.
+
+## 15. Rolling updates and rollback
+
+Use two distinct verified local CI artifacts. Record image IDs, revision labels, current Deployment revision and health. Deploy the alternate artifact using `-ImageTag`, then verify with the same tag. For a controlled missing-image experiment, use a confirmed absent local tag in a deliberately scoped `kubectl set image` command (the normal script rejects it before mutation). Observe `ErrImageNeverPull`, old ready Pod retention and progress deadline. Undo to the known good revision, verify rollout, then restore the original artifact through the normal script.
 
 ```powershell
-kubectl --context=$Context scale deployment/$Deployment -n $Namespace --replicas=3
-kubectl --context=$Context rollout status deployment/$Deployment -n $Namespace --timeout=180s
-.\kubernetes\scripts\verify-platform.ps1 -ImageTag $ImageTag -ExpectedReplicas 3
+kubectl --context=docker-desktop -n ai-devops rollout history deployment/ai-devops-platform
+# Set $GoodRevision to the inspected known-good revision before executing:
+kubectl --context=docker-desktop -n ai-devops rollout undo deployment/ai-devops-platform --to-revision=$GoodRevision
+kubectl --context=docker-desktop -n ai-devops rollout status deployment/ai-devops-platform --timeout=240s
 ```
 
-Wait for three ready endpoints if reconciliation is still in progress. Verify the original Pods and Service identity. Restore two replicas:
+Rollback creates a new revision; history is finite. Different tags may share filesystem layers and need not represent different features. No automatic rollback or continuous availability guarantee is claimed.
+
+## 16. Intentional failure experiments
+
+The table describes historical experiment variants and learning objectives, not mandatory repeated tests. Marker-controlled isolated exec probes were also used to distinguish startup and readiness failures; these are not the common HTTP probe definitions. Missing configuration recovery can occur automatically in the same Pod UID when the required object is created. Selector correction restores endpoints without restarting healthy Pods.
+
+Run only in a trusted lab with explicit approval and a healthy baseline. Use isolated temporary Pods/Services for probe, missing configuration and selector experiments; do not alter the permanent Secret. Use the same verified local image, resource bounds and token-mount restriction. Clean up only resources created for the experiment.
+
+| ID | Injection | Detection | Recovery |
+|---|---|---|---|
+| F01 | Readiness path returns 404 | Running but not Ready; no ready endpoints | Recreate test Pod with correct path |
+| F02 | Liveness path returns 404 | Unhealthy/Killing events and restarts | Correct path and recreate |
+| F03 | Startup path returns 404 | Startup not successful; restarts | Correct path and recreate |
+| F04 | Delete sole application Pod | Replacement; possible zero ready endpoints | ReplicaSet recreates Pod |
+| F05 | Delete one of two Pods | Surviving endpoint and replacement | ReplicaSet recreates Pod; restore two replicas |
+| F06 | Missing image in rollout | ErrImageNeverPull; deadline failure | Preserve old ready workload |
+| F07 | Undo failed rollout | Rollout history and health | Operator rollback to known-good revision |
+| F08 | Temporary Pod references missing ConfigMap | CreateContainerConfigError | Create expected temporary ConfigMap |
+| F09 | Temporary Pod references missing Secret | CreateContainerConfigError | Create expected temporary synthetic Secret privately |
+| F10 | Temporary Service selector mismatch | Healthy Pod, no matching endpoints, HTTP failure | Correct selector after checking target identity |
+
+F06 and F07 are related parts of one incident. Record observed evidence separately from inferred causes. These are deterministic Kubernetes and operator recovery experiments, not AI classification or remediation.
+
+## 17. Automated deployment
+
+From the repository root, run a child PowerShell process (process-scoped execution policy only, trusted reviewed script):
 
 ```powershell
-kubectl --context=$Context scale deployment/$Deployment -n $Namespace --replicas=2
-kubectl --context=$Context rollout status deployment/$Deployment -n $Namespace --timeout=180s
-.\kubernetes\scripts\verify-platform.ps1 -ImageTag $ImageTag
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kubernetes\scripts\deploy-kubernetes.ps1 -ValidateOnly
+if ($LASTEXITCODE -ne 0) { throw 'Validation failed' }
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kubernetes\scripts\deploy-kubernetes.ps1
+if ($LASTEXITCODE -ne 0) { throw 'Deployment failed' }
 ```
 
-Verify the final ready counts and original identities; which Pod is removed is not universally guaranteed.
+| Parameter | Default | Scope |
+|---|---|---|
+| Context | docker-desktop | Only supported context |
+| ImageTag | empty | Terraform outputs or explicit existing local tag |
+| TimeoutSeconds | 240 | 30–900 |
+| ValidateOnly | false | Validation without persistent writes |
 
-### Invalid-image rollout and rollback
+The script resolves the root relative to its own location, checks tools, contexts, node, source and ignored runtime paths; resolves and inspects the image; renders public manifests and validates them client-side; checks Secret state; performs server dry-runs; prepares local files, creates missing namespace and Secret, rechecks image identity, applies public resources and waits for rollout. Final verification requires desired, total, updated, ready and available replicas all equal two, unavailable replicas zero (omitted means zero), and observed generation equal to the current positive generation. If namespace is absent, validation-only performs namespace server validation rather than full namespaced server validation; normal deployment performs remaining checks after namespace creation. Failure returns nonzero; partial changes may remain and require inspection. No automatic destructive rollback or evidence generation.
 
-Confirm the test tag is absent with `docker image inspect ai-devops-platform:m5-invalid-test`. Record the baseline Deployment revision, image, Pod UIDs and Service identity. Only if the image is absent and the workload healthy:
+## 18. Automated verification
+
+Start the loopback port-forward from section 9 in a separate terminal and wait for two ready nonterminating Pods and matching endpoints before verification. Stop the port-forward afterwards. Pass the same full `-ImageTag` to deploy and verify if explicitly selected.
 
 ```powershell
-kubectl --context=$Context set image deployment/$Deployment platform=ai-devops-platform:m5-invalid-test -n $Namespace
-kubectl --context=$Context rollout status deployment/$Deployment -n $Namespace --timeout=30s
-$LASTEXITCODE
-kubectl --context=$Context get pods,replicasets -n $Namespace -o wide
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kubernetes\scripts\verify-kubernetes.ps1 -CheckLocalAccess -LocalPort 5002
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
 ```
 
-Expect an unsuccessful rollout and `ErrImageNeverPull` for the new Pod. The old two replicas should remain available under the configured strategy, but verify rather than assume. Restore the recorded healthy revision:
+| Parameter | Default | Scope |
+|---|---|---|
+| Context | docker-desktop | Only supported context |
+| ImageTag | empty | Same selection as deployment |
+| ExpectedReplicas | 2 | 1–3 |
+| ExpectedEnvironment | development | development or staging |
+| MaxRestartCount | 0 | 0–100 |
+| CheckLocalAccess | false | Enable five host HTTP checks; start port-forward separately |
+| LocalPort | 5002 | 1024–65535 |
+
+Checks cover infrastructure, image identity, Deployment strategy, configuration, Secret consistency and Git protection, Pod ownership and runtime image, probes/resources, HTTP responses, Service/EndpointSlices, DNS and public drift. The accepted two-replica explicit-image baseline executes 88 checks with `-CheckLocalAccess -LocalPort 5002` (83 without host checks); count can vary with replicas and image selection. Host checks do not establish ownership of the listener; verify it is your port-forward. Fail-fast behavior means failures may stop before later checks. Exit 0 indicates all executed checks passed. Use a nonzero restart allowance only after investigating historical restarts. GNU diff is required; the script attempts to locate it via Git for Windows. Diff exit 0 means no public drift, 1 means differences, other codes indicate error. Never diff the full runtime overlay containing the Secret.
+
+## 19. Deployment reproducibility
+
+The reference experiment recreates only the application namespace on an existing cluster with the original local credential and image retained. This is destructive and not part of routine deployment. Before approval, enumerate all namespaced resource types, inspect resources, ensure no unrelated or persistent workloads, capture baseline and verify source/image/local configuration. Protect a recoverable encrypted backup of the local Secret (Windows DPAPI CurrentUser is one local option; verify decryption privately). Preserve M4 and Jenkins. Recheck exact context, namespace UID and inventory immediately before approved deletion. Delete only `ai-devops`, wait for absence, run validation-only and normal deployment, then verification. Compare new resource identities and equivalent behavior, not identical IPs. Repeat normal deployment twice and check stable resource identities, configuration and credential. Remove only temporary recovery backup after final acceptance and explicit approval. Ordinary deletion is not forensic erasure. Do not repeat this experiment merely to update documentation.
+
+## 20. Cross-milestone regression
 
 ```powershell
-$HealthyRevision = Read-Host 'Enter the recorded healthy revision'
-kubectl --context=$Context rollout undo deployment/$Deployment -n $Namespace "--to-revision=$HealthyRevision"
-kubectl --context=$Context rollout status deployment/$Deployment -n $Namespace --timeout=180s
+python -m pytest -q
+terraform '-chdir=infrastructure/terraform' state list
+docker inspect ai-devops-platform-m4 --format '{{.State.Health.Status}}'
+Invoke-RestMethod http://127.0.0.1:5001/health
+docker volume ls --filter name=jenkins_home
 ```
 
-Verify the restored image, Pod and Service identities and health. Rollback creates a new revision number; it does not necessarily restore the old revision number.
+Use configured M4 names and port if different. Expected passing pytest, preserved M4 state and container identity, healthy endpoint and retained Jenkins volume. Compare actual baseline inventories; Kubernetes-managed containers naturally change during recreation. Preserving Jenkins is not equivalent to rerunning CI.
 
-### Probe failure and recovery
+## 21. Evidence management
 
-Use a standalone diagnostic Pod with labels that do not match the application Service selector. Use the existing verified image, ConfigMap, resource settings and security context. Run the application with `/bin/sh -c` and command `rm -f /tmp/m5-probe-failure; exec python -m app.main`. Use the normal HTTP startup probe and diagnostic exec readiness/liveness probes that check both absence of `/tmp/m5-probe-failure` and successful local HTTP health. Use readiness period 5s/failure threshold 1, liveness period 10s/failure threshold 3. Save the diagnostic manifest in the ignored evidence folder and inspect before applying. Once ready, record the Pod UID, container ID and restart count. Use `kubectl exec` in the diagnostic Pod to run `touch /tmp/m5-probe-failure`. Observe readiness failure and liveness-triggered restart. Verify the same Pod UID, changed container ID, increased restart count, removed marker and restored HTTP health. Delete only the diagnostic Pod. This is a simulated probe failure, not a real application outage. The permanent application manifests must remain unchanged.
+Keep sanitized consolidated reports in ignored `kubernetes/evidence/`. Record image identities, non-sensitive resource identities, check outcomes, timing methodology, experiment observations and limitations in individual records. Archive historical evidence with an integrity inventory if needed; verify before removing duplicates. Do not create repetitive evidence files for every read-only check. Do not publish credential values, hashes or raw Secret manifests.
 
-### Declarative restoration
+## 22. Troubleshooting
 
-```powershell
-.\kubernetes\scripts\deploy-platform.ps1 -ImageTag $ImageTag
-```
+| Symptom | Inspect / correction |
+|---|---|
+| Wrong context or unavailable API | Check Docker Desktop, context and node readiness; do not reset automatically |
+| ErrImageNeverPull | Verify selected local tag and image-store visibility |
+| CreateContainerConfigError | Inspect Pod events and required configuration names, not Secret values |
+| Running but not Ready | Inspect probe path, port, health and events |
+| Restart count increased | Inspect previous logs, events, resource pressure and container state; establish cause before allowing historical restarts |
+| Service unavailable | Check selectors, ready endpoints, DNS and port mapping |
+| Public diff fails | Check GNU diff availability and restore intended baseline |
+| Secret mismatch | Restore matching local configuration; do not bypass guard |
+| Rollout deadline exceeded | Inspect ReplicaSets and events; explicitly recover to known-good artifact |
 
-Compare resource identities, health and rendered configuration. For Windows Git installations with GNU diff available, use the actual executable path:
+## 23. Security and maintenance
 
-```powershell
-$DiffExe = 'C:\Program Files\Git\usr\bin\diff.exe'
-if (-not (Test-Path $DiffExe)) { throw 'Locate the installed diff.exe first.' }
-$OriginalPath = $env:Path
-try {
-    $env:Path = "$(Split-Path $DiffExe -Parent);$env:Path"
-    kubectl --context=docker-desktop diff -k .\kubernetes\overlays\local-generated
-    $DiffExit = $LASTEXITCODE
-} finally {
-    $env:Path = $OriginalPath
-}
-$DiffExit
-```
+Keep runtime overlay, evidence, actual Secret files, kubeconfig, `.env`, Terraform state and local variables out of Git. Exclude `kubernetes/` from application Docker build context. Use loopback port-forwarding; do not expose Docker TCP without authentication. Restrict Kubernetes and Docker access to trusted operators. Never run blanket prune, cluster reset, namespace deletion or Terraform destroy as routine troubleshooting. The current Flask development server and local single-node cluster are not production hardened.
 
-Expect 0 for no detected differences; 1 means differences; greater than 1 means error. This comparison is not a comprehensive cluster audit.
+## 24. Final verification and Git workflow
 
-## 8. Automation acceptance methodology
+- [ ] Correct context, Ready node and healthy system components.
+- [ ] Exact local CI image and runtime identity verified.
+- [ ] Two ready nonterminating replicas, correct configuration, probes, resources, Service and endpoints.
+- [ ] HTTP and DNS checks pass; public diff clean; Secret consistency verified privately.
+- [ ] Failure experiments, automation negative tests and reproducibility documented individually.
+- [ ] M4 and Jenkins resources preserved; pytest passes.
+- [ ] Common documents reviewed against actual source; individual evidence separated.
+- [ ] Git protection checked; no sensitive files staged.
 
-Record baseline Deployment UID/revision/generation, Service UID/IP, Pod UIDs, container IDs, ReplicaSet UIDs, generated overlay SHA256, local image ID and M4/M5 health. Execute both scripts and capture exit codes immediately. Repeat the same deployment and verification; compare identities and hashes and require no declarative differences. Record the 15 repeatability checks individually. Changes in file encoding can alter a hash without changing rendered semantics.
+Use the approved current milestone feature branch; branch names may differ between members. Review `git status`, `git diff --check`, and stage explicit common files and approved documentation only. Review `git diff --cached --stat` and `git diff --cached --check` before committing. Push the feature branch, open a Pull Request to main, review and merge only after acceptance. Synchronize local main and verify final state. Record actual PR and commit identifiers individually. Do not stage the entire runtime directory.
 
-For missing-image prevention, use a different tag from the reserved rollback test:
+## 25. Limitations and future enhancements
 
-```powershell
-docker image inspect ai-devops-platform:m5-automation-missing-test
-```
+Single-node local Kubernetes, existing image and installed tools; not fresh-machine provisioning, multi-node HA, registry publishing or automatic Jenkins deployment. PowerShell 7 requires independent verification. Fresh Secret generation was verified during reconciliation; fresh-machine provisioning was not. No production Secret manager, encryption-at-rest guarantee, ingress/TLS, HPA, integrated Prometheus/Grafana or AI-driven remediation. Sampled HTTP success does not prove zero downtime. Cross-repository source equivalence and individual Git closure require separate verification. M6 introduces monitoring; M7 AI analysis; M8 integrated failure/recovery; M9 end-to-end validation.
 
-Confirm the error specifically reports absence, not engine unavailability. Capture a fresh snapshot as above. Execute:
-
-```powershell
-.\kubernetes\scripts\deploy-platform.ps1 -ImageTag m5-automation-missing-test
-$LASTEXITCODE
-```
-
-Expect exit 1 and `Required local Docker image not found`, before overlay generation. Compare all baseline identities and hashes, verify no new ReplicaSet, require two ready Pods/endpoints, run healthy-image verification and declarative diff, and verify M4 container and Terraform state. No rollback is required if nothing changed. Record the 24 protection checks and the 31 post-failure application checks independently. A successful experiment has an expected inner deployment failure but an overall passing acceptance result.
-
-Use VS Code to save long experiment scripts in the ignored evidence directory; execute them with short commands to avoid PSReadLine console-rendering failures. Do not dot-source scripts containing `exit`. Final acceptance checks source inventory, parser results, evidence completeness, live Kubernetes state, image identity where comparable, absence of experiment Pods, health, diff, Terraform state and Git exclusions. Record actual check counts, not another member's results.
-
-## 9. Safety and limitations
-
-Track the six YAML and two permanent scripts. Ignore generated overlay, raw logs/screenshots, temporary scripts, kubeconfig credentials and local Secret files. Ignore rules do not discover arbitrary credentials. ConfigMap is not a secret store. Do not paste credentials or private evidence into public documentation. Protect existing images and unrelated Docker resources; no prune, cluster reset or namespace deletion during ordinary verification.
-
-Single-node local deployment is not node-level high availability. The image policy Never depends on a local artifact; no registry integration or signed provenance is implemented. No production WSGI, TLS, Ingress, HPA, network policies, Secret deployment, non-root enforcement, integrated monitoring, AI analysis or automatic rollback is demonstrated. The scripts assume a fixed workload contract and CI-style image tags; not all valid tag formats have been tested. ConfigMap environment changes require container recreation to take effect. Health checks and identity comparisons are point-in-time observations. Concurrent execution is not guarded by a lock. The verifier checks probe existence, not all probe settings; use source review and declarative diff as complementary checks.
-
-## 10. Git closure
-
-Review common files against the other repository before declaring them identical. Run local tests and verification. Explicitly stage only intended source and reviewed documentation:
-
-```powershell
-git add -- .gitignore kubernetes/base/namespace.yaml kubernetes/base/configmap.yaml kubernetes/base/deployment.yaml kubernetes/base/service.yaml kubernetes/base/kustomization.yaml kubernetes/overlays/local/kustomization.yaml kubernetes/scripts/deploy-platform.ps1 kubernetes/scripts/verify-platform.ps1 README.md docs/kubernetes-deployment.md docs/architecture.md docs/project-overview.md docs/environment-profile.md docs/verification-results.md
-git diff --cached --check
-git diff --cached --stat
-git diff --cached
-git status
-```
-
-Review every staged path and content; confirm no generated files, credentials or unrelated modifications. The unstaged whitespace check alone does not cover untracked files. After review:
-
-```powershell
-git commit -m "feat(m5): implement local Kubernetes deployment and verification"
-git push -u origin feature/m5-kubernetes-deployment
-```
-
-Create a GitHub PR against main, review the changes and merge using the agreed repository workflow. Do not claim merge before confirmation. Preserve the feature branch until dependencies and comparison are checked. With a clean worktree, switch to main and pull with `--ff-only`; compare main and feature trees, verify local/remote synchronization, rerun regression and read-only runtime checks, and record actual PR/commit information separately.
-
-## 11. Closure checklist
-
-- [ ] Local cluster ready and previous milestone infrastructure preserved.
-- [ ] Shared source validated; local image and generated overlay verified.
-- [ ] Two Pods and endpoints ready; internal DNS and HTTP, host access verified.
-- [ ] Controlled recovery, scaling, rollback and probe experiments recorded.
-- [ ] Repeatability, missing-image rejection and final acceptance recorded.
-- [ ] Common documentation reviewed against both repositories.
-- [ ] Individual settings and results recorded; secrets and evidence excluded.
-- [ ] Staged review, commit, push, PR merge and synchronized main verified.
-
-Related: [README](../README.md), [architecture](architecture.md), [project overview](project-overview.md), [M4 guide](infrastructure-automation.md), [Jenkins guide](jenkins-cicd.md).
+Related: [README](../README.md), [architecture](architecture.md), [project overview](project-overview.md), [M3 guide](jenkins-cicd.md), [M4 guide](infrastructure-automation.md).
