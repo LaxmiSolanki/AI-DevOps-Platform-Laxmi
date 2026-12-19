@@ -1841,7 +1841,7 @@ the central product.
 
 ------------------------------------------------------------------------
 
-# 27. Current Milestone Verification
+# 27. Historical M0–M2 Verification and Subsequent Milestone Evidence
 
 M0, M1, and M2 have been completed. The following checks have been
 verified during development:

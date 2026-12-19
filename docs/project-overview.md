@@ -3,7 +3,7 @@
 - **Project type:** Academic final-year project.
 - **Group members:** Laxmi Solanki and Upasana Parmar.
 - **Shared documentation:** Identical in both independently maintained repositories.
-- **Technical baseline:** 13 December 2026; M0–M3 foundation and M4 local infrastructure automation reference implementation. Individual verification, documentation and merge status are tracked separately for each repository.
+- **Technical baseline:** 19 December 2026; M0–M5 foundation, including M4 local infrastructure automation and the verified common M5 Kubernetes implementation. Individual verification, documentation and merge status are tracked separately for each repository.
 
 Use the [environment profile](environment-profile.md) for local settings and [verification results](verification-results.md) for individual evidence. The tracked implementation files in each repository are authoritative. These individual reference files were introduced in M3.9.6.
 
@@ -54,7 +54,7 @@ The M3 CI pipeline ends at a versioned image in the local Docker image store. M4
 | Controlled test failure and manual recovery | Recorded M3 experiments; see individual evidence |
 | Local Docker infrastructure provisioning, configuration management and verification | Implemented reference design (M4); see individual evidence |
 | Parameterized deployment, drift detection, recovery and reproducibility | Implemented reference design (M4); see individual evidence |
-| Kubernetes deployment | Reference implemented (M5) |
+| Kubernetes deployment | Common technical acceptance passed (M5); Git closure tracked separately |
 | Integrated monitoring and observability | Planned (M6) |
 | AI-powered DevOps analysis | Planned (M7) |
 | Integrated failure simulation and recovery | Planned (M8) |
@@ -215,7 +215,7 @@ M4 uses a dedicated Terraform-managed bridge network and loopback-only applicati
 | M2 | Docker containerization | Completed |
 | M3 | Jenkins CI/CD foundation | Implemented; individual closure evidence recorded separately |
 | M4 | Infrastructure automation | Reference implementation available; individual verification and closure tracked separately |
-| M5 | Kubernetes deployment | Reference implemented; individual verification and closure tracked separately |
+| M5 | Kubernetes deployment | Common technical acceptance passed; individual Git closure tracked separately |
 | M6 | Monitoring and observability | Planned |
 | M7 | AI-powered DevOps analysis | Planned |
 | M8 | Failure simulation and recovery | Planned |
@@ -225,7 +225,7 @@ The final demonstration should focus on a supported application's lifecycle from
 
 ### Documentation and collaboration policy
 
-Maintain the same README, architecture, project overview, Jenkins guide and infrastructure automation guide in both repositories. Extend common milestone guides as new components are implemented; preserve individual configurations and observed verification evidence in the two reference files. Use the same technical methodology and record genuine implementation differences explicitly. Each member validates and commits changes independently through their own feature branch and Pull Request workflow.
+Maintain the same README, architecture, project overview, Jenkins guide, infrastructure automation guide and Kubernetes deployment guide in both repositories. Extend common milestone guides as new components are implemented; preserve individual configurations and observed verification evidence in the two reference files. Use the same technical methodology and record genuine implementation differences explicitly. Each member validates and commits changes independently through their own feature branch and Pull Request workflow.
 
 ### Related documentation
 
@@ -233,6 +233,7 @@ Maintain the same README, architecture, project overview, Jenkins guide and infr
 - [Architecture and design](architecture.md)
 - [Jenkins CI/CD guide](jenkins-cicd.md)
 - [Infrastructure automation guide](infrastructure-automation.md)
+- [Kubernetes deployment guide](kubernetes-deployment.md)
 - [Authoritative Jenkins Pipeline](../Jenkinsfile)
 - [Individual environment profile](environment-profile.md)
 - [Individual verification results](verification-results.md)

@@ -2,11 +2,11 @@
 
 **Shared documentation:** Maintained identically in both group repositories.
 
-**Implementation baseline:** M1–M4 reference architecture. The M4 workflow was exercised on 13 December 2026; each member must verify independently. Individual source revisions, environment settings and experimental evidence are recorded in [environment profile](environment-profile.md) and [verification results](verification-results.md). Documentation and final verification/merge are tracked separately for each repository. The tracked implementation files are authoritative.
+**Implementation baseline:** M1–M5 reference architecture. Both members passed common M5 technical acceptance on 19 December 2026; formal Git closure is recorded separately. Individual source revisions, environment settings and experimental evidence are recorded in [environment profile](environment-profile.md) and [verification results](verification-results.md). Documentation and final verification/merge are tracked separately for each repository. The tracked implementation files are authoritative.
 
 ## 1. Purpose and scope
 
-The platform aims to combine reusable DevOps automation, infrastructure provisioning, deployment, observability and AI-assisted troubleshooting. Flask is the current reference workload, not the intended permanent boundary of the platform. M3 implements continuous integration through Jenkins, including local Docker image generation. Registry publishing and AI analysis are not implemented by this pipeline. M4 adds separately invoked local deployment and recovery automation using Terraform and Ansible.
+The platform aims to combine reusable DevOps automation, infrastructure provisioning, deployment, observability and AI-assisted troubleshooting. Flask is the current reference workload, not the intended permanent boundary of the platform. M3 implements continuous integration through Jenkins, including local Docker image generation. Registry publishing and AI analysis are not implemented by this pipeline. M4 adds separately invoked local deployment and recovery automation using Terraform and Ansible. M5 adds an independent local Kubernetes deployment using the selected local CI image.
 
 ## 2. Implemented CI architecture (M1–M3)
 
@@ -238,7 +238,7 @@ Text equivalent: CI → planned registry and deployment automation → Kubernete
 | M0–M2 | Repository, reference workload, tests and containerization | Completed |
 | M3 | Jenkins CI, quality gates and local image generation | Technical scope implemented; individual closure in verification records |
 | M4 | Local infrastructure automation and recovery | Reference workflow implemented; individual verification and closure tracked separately |
-| M5 | Kubernetes deployment | Reference implemented; individual verification and closure tracked separately |
+| M5 | Kubernetes deployment | Common technical acceptance passed; individual Git closure tracked separately |
 | M6 | Integrated monitoring and observability | Planned |
 | M7 | AI-powered analysis | Planned |
 | M8 | Failure simulation and recovery integration | Planned |
@@ -252,6 +252,7 @@ The platform should remain modular and local-first. The two independent installa
 - [Jenkins CI/CD setup and operating guide](jenkins-cicd.md)
 - [Project overview](project-overview.md)
 - [Infrastructure automation guide](infrastructure-automation.md)
+- [Kubernetes deployment guide](kubernetes-deployment.md)
 - [Authoritative Pipeline source](../Jenkinsfile)
 - [Custom Jenkins image definition](../jenkins/Dockerfile)
 - Application image definition: root `Dockerfile` or `dockerfile`, as tracked in the current repository.
