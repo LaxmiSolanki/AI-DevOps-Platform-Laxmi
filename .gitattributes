@@ -1,2 +1,30 @@
-# Preserve Linux-compatible line endings for shell scripts
+# Automatically normalize text files in Git.
+* text=auto
+
+# Preserve Linux-compatible line endings for shell scripts.
 *.sh text eol=lf
+
+# Infrastructure automation source files.
+infrastructure/**/*.tf text eol=lf
+infrastructure/**/*.hcl text eol=lf
+infrastructure/**/*.example text eol=lf
+infrastructure/**/*.yml text eol=lf
+infrastructure/**/*.yaml text eol=lf
+infrastructure/**/*.cfg text eol=lf
+infrastructure/**/*.j2 text eol=lf
+infrastructure/**/*.ps1 text eol=lf
+
+# Preserve consistent line endings for project documentation.
+*.md text eol=lf
+
+# Container and CI configuration.
+Dockerfile text eol=lf
+Jenkinsfile text eol=lf
+.gitignore text eol=lf
+.dockerignore text eol=lf
+.gitattributes text eol=lf
+
+# M5 - Kubernetes deployment source files.
+kubernetes/**/*.yaml text eol=lf
+kubernetes/**/*.yml text eol=lf
+kubernetes/**/*.ps1 text eol=lf

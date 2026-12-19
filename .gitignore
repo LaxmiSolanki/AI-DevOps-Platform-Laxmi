@@ -171,22 +171,29 @@ infrastructure/evidence/
 # M5 - Kubernetes Deployment
 # ========================================
 
-# Kubernetes individual verification evidence
+# Individual Kubernetes verification evidence
 kubernetes/evidence/
 
-# Kubernetes local environment overrides
+# Generated individual runtime overlays
+kubernetes/overlays/local-runtime/
+kubernetes/overlays/local-generated/
+
+# Individual Kubernetes environment overrides
 kubernetes/**/*.local.yaml
 kubernetes/**/*.local.yml
+kubernetes/**/*.local.json
+
+# Kubernetes local Secret manifests
+kubernetes/**/secret.yaml
+kubernetes/**/secret.yml
+kubernetes/**/secrets.yaml
+kubernetes/**/secrets.yml
+kubernetes/**/secret.local.yaml
+kubernetes/**/secret.local.yml
+kubernetes/**/secret.env
 
 # Kubernetes credentials and local kubeconfig
 kubeconfig
 kubeconfig.yaml
 kubeconfig.yml
 *.kubeconfig
-
-# Kubernetes local secret manifests
-kubernetes/**/secret.local.yaml
-kubernetes/**/secret.local.yml
-
-# Kubernetes generated individual overlay
-kubernetes/overlays/local-generated/

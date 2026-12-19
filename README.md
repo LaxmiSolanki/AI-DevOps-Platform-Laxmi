@@ -10,7 +10,7 @@ AI-assisted troubleshooting** into a single platform.
 
 ------------------------------------------------------------------------
 
-**Shared documentation:** This README is maintained identically in both group repositories. Use [environment profile](docs/environment-profile.md) for local settings and [verification results](docs/verification-results.md) for individual evidence. These two files are introduced in M3.9.6. The tracked source files in each repository are authoritative.
+**Shared documentation:** This README is maintained identically in both group repositories. Use [environment profile](docs/environment-profile.md) for local settings and [verification results](docs/verification-results.md) for individual evidence. The six common files are this README, the architecture, project overview, Jenkins CI/CD guide infrastructure automation guide and Kubernetes deployment guide. Individual verification and milestone closure are recorded separately. The tracked source files in each repository are authoritative.
 
 ## 1. Project Overview
 
@@ -172,7 +172,8 @@ Deployment requirements
 The AI could then assist in generating or validating deployment
 configuration.
 
-This is a **future capability**; automatic application discovery is not implemented through M5.
+This is a **future capability**, not a claim that the current
+implementation already performs automatic application discovery.
 
 ------------------------------------------------------------------------
 
@@ -208,7 +209,7 @@ Flask Application
        └── GET /health
 ```
 
-This application remains the reference workload through M5. It is
+This application is the current reference workload for M1–M5. It is
 intentionally simple so that the project can establish the DevOps
 pipeline before increasing application complexity.
 
@@ -273,7 +274,7 @@ Git:        main synchronized and clean
 
 ## Milestone 3 --- Jenkins CI/CD
 
-**Status: Completed; consult individual closure records.**
+**Status: Completed.**
 
 - Containerized Jenkins with Docker CLI and Buildx, persistent `jenkins_home` volume and host Docker socket access.
 - GitHub Pipeline job using the version-controlled `Jenkinsfile`.
@@ -285,26 +286,34 @@ Both implementations have successful default-parameter builds with all five stag
 
 See [Jenkins CI/CD guide](docs/jenkins-cicd.md) for setup, commands, final Pipeline code and experimental evidence.
 
-------------------------------------------------------------------------
-
 ## Milestone 4 --- Infrastructure Automation
 
-**Status: Completed; see individual closure records.**
+**Status: Reference implementation available; individual verification and closure tracked separately.**
 
-M4 adds manually initiated local infrastructure deployment through Terraform and Ansible. Jenkins continues to produce the local image; it does not trigger M4 automatically.
+- Terraform provisions a dedicated Docker bridge network and application container using an existing local CI image.
+- Ansible runs under Ubuntu WSL2, generates a private operational manifest and verifies the live Docker resources and HTTP endpoints.
+- PowerShell and Bash integrate Terraform outputs with Ansible and provide an operator-initiated deployment workflow.
+- Reviewed plans and operator approval govern infrastructure changes. Controlled outage, configuration drift, infrastructure drift and reproducibility experiments form the recovery verification procedure.
 
-See [M4 infrastructure automation guide](docs/infrastructure-automation.md) for prerequisites, setup, safety and verification.
+See [Infrastructure automation guide](docs/infrastructure-automation.md) for setup, verification, recovery and limitations. Actual results are recorded separately for each member.
+
+------------------------------------------------------------------------
 
 ## Milestone 5 --- Kubernetes Deployment
 
-**Status: Implemented; individual verification and closure tracked separately.**
+**Status: Reference implemented; individual verification and closure tracked separately.**
 
-- Local Docker Desktop Kubernetes deployment using a retained CI image.
-- Namespace, ConfigMap, Deployment, ClusterIP Service and layered Kustomize configuration.
-- Two replicas, health probes, resource settings and rolling update strategy.
-- PowerShell deployment and verification scripts; controlled self-healing, scaling, rollback, probe recovery and missing-image rejection experiments.
+- Docker Desktop Kubernetes hosts the reference workload in namespace `ai-devops` using Kustomize, a Deployment and a ClusterIP Service.
+- ConfigMaps and a locally managed Opaque Secret supply configuration; startup, readiness and liveness probes use `/health`.
+- Manual scaling, native self-healing, rolling updates, rollback and controlled failure experiments form the verification procedure.
+- PowerShell scripts validate, deploy and verify the selected existing local CI image. The default image is resolved from Terraform outputs; M4 resources remain separate.
+- Namespace recreation and repeated deployment test reproducibility and idempotency. Individual results and closure are recorded separately.
 
-See [Kubernetes deployment guide](docs/kubernetes-deployment.md) and individual verification records.
+The reconciled baseline uses two replicas, 3-second HTTP probe timeouts, CPU requests/limits of 100m/250m and memory requests/limits of 64Mi/128Mi per container. Service account token mounting and privilege escalation are disabled; all Linux capabilities are dropped and seccomp uses RuntimeDefault. The common verifier executes 88 checks with host access enabled for the accepted two-replica explicit-image baseline. Both members have passed this runtime baseline; documentation synchronization, final equivalence and Git closure remain separate gates.
+
+See [Kubernetes deployment guide](docs/kubernetes-deployment.md).
+
+------------------------------------------------------------------------
 
 # 4. Project Architecture
 
@@ -373,7 +382,7 @@ workload rather than the platform's permanent limitation:
 The platform-level pipeline should be reusable across different
 supported application workloads.
 
-> **Note:** The diagram above describes the target architecture. M1–M3 establish the CI foundation; M4 and M5 add separately initiated local Docker and Kubernetes deployment automation. Registry publishing, Jenkins-triggered deployment, integrated monitoring and AI analysis remain future work.
+> **Note:** The diagram above describes the target architecture. M1–M5 form the reference implementation, including operator-initiated local infrastructure automation. Registry publishing, Jenkins-triggered deployment, integrated monitoring and AI analysis remain future work.
 
 ## Implemented M3 CI architecture
 
@@ -389,7 +398,35 @@ GitHub source + build parameters
 
 Invalid configuration or failed tests stop subsequent stages. The test container is cleaned up on normal completion or test failure. Jenkins records the result and console logs. See [architecture](docs/architecture.md) for the component design.
 
+## Implemented M4 infrastructure architecture
+
+```text
+Existing local Jenkins CI image + local Terraform variables
+    -> deploy-platform.ps1 (operator initiated)
+    -> Terraform init, validate, plan and approved apply when needed
+    -> Dedicated Docker network and application container
+    -> export-ansible-vars.ps1 (14 variables from 13 Terraform outputs)
+    -> run-ansible.sh (Ubuntu WSL2)
+    -> Ansible environment_setup and platform_verify roles
+    -> Final Terraform consistency and HTTP health checks
+```
+
+Terraform owns the container and network; Ansible owns the operational manifest and verifies the deployed infrastructure. The manifest does not change Flask runtime configuration. Jenkins is not invoked by this deployment workflow.
+
 ------------------------------------------------------------------------
+
+## Implemented M5 Kubernetes architecture
+
+```text
+Existing local CI image (Terraform outputs or explicit tag)
+    -> PowerShell validation and Kustomize public manifests
+    -> Namespace + ConfigMap + protected local Secret
+    -> Deployment -> ReplicaSet -> Pods (port 5000)
+    -> ClusterIP Service -> local port-forward (5002)
+    -> Automated verification of health, identity and configuration
+```
+
+M4 Terraform/Ansible resources remain independent. Jenkins is not automatically invoked. Native Kubernetes recovery is not AI-driven remediation. No registry, HPA, integrated monitoring or production availability guarantee is implemented. Reproducibility covers an existing local cluster with retained prerequisites, not a fresh machine.
 
 # 5. Technology Stack
 
@@ -417,9 +454,9 @@ The project will progressively use the following technologies.
   Docker                             Standardized application
                                      containerization
 
-  Jenkins                            Implemented CI foundation; CD planned
+  Jenkins                            Implemented CI; M4 and M5 reuse local images
 
-  Kubernetes                         Container orchestration
+  Kubernetes / Kustomize             M5 local container orchestration
 
   Prometheus                         Metrics collection and monitoring
 
@@ -430,11 +467,13 @@ The project will progressively use the following technologies.
                                      analysis, and intelligent
                                      recommendations
 
-  Ansible                            Configuration/deployment
-                                     automation where required
+  Ansible                            M4 operational configuration and
+                                     platform verification
 
-  Terraform                          Infrastructure provisioning where
-                                     required
+  Terraform                          M4 local infrastructure provisioning
+
+  PowerShell / Bash / Ubuntu WSL2     M4 deployment orchestration and
+                                     Linux control environment
   ---------------------------------------------------------------------
 
 Technologies will be introduced gradually according to the project
@@ -463,23 +502,24 @@ project-root/
 │   ├── architecture.md
 │   ├── project-overview.md
 │   ├── jenkins-cicd.md
-│   ├── infrastructure-automation.md
 │   ├── kubernetes-deployment.md
+│   ├── infrastructure-automation.md
 │   ├── environment-profile.md
 │   └── verification-results.md
 │
+├── jenkins/
+│   └── Dockerfile
+│
 ├── infrastructure/
-│   ├── terraform/
-│   ├── ansible/
-│   └── scripts/
+│   ├── terraform/ (HCL, example variables, provider lock)
+│   ├── ansible/ (inventory, configuration, playbooks, roles)
+│   └── scripts/ (PowerShell and Bash automation)
 │
 ├── kubernetes/
 │   ├── base/
 │   ├── overlays/local/
+│   ├── examples/
 │   └── scripts/
-│
-├── jenkins/
-│   └── Dockerfile
 │
 ├── Jenkinsfile
 ├── .dockerignore
@@ -523,11 +563,15 @@ introduced as the project grows.
 
 #### `docs/`
 
-Contains project documentation and architecture information, including the [Jenkins guide](docs/jenkins-cicd.md), [project overview](docs/project-overview.md), [architecture](docs/architecture.md), [environment profile](docs/environment-profile.md) and [verification results](docs/verification-results.md). The last two files contain individual records; all other documentation is shared.
+Contains project documentation and architecture information, including the [Jenkins guide](docs/jenkins-cicd.md), [project overview](docs/project-overview.md), [architecture](docs/architecture.md), [environment profile](docs/environment-profile.md) and [verification results](docs/verification-results.md). The last two files contain individual records; the [infrastructure automation guide](docs/infrastructure-automation.md) and other common documents are shared.
+
+#### `infrastructure/`
+
+Contains Terraform definitions, Ansible roles and integration scripts. Local `terraform.tfvars`, state, plans, provider cache and generated evidence are Git ignored. The provider lock and example variables are tracked.
 
 #### `kubernetes/`
 
-Shared manifests, common local Kustomize overlay and PowerShell scripts. Generated overlays and raw evidence remain local and ignored. See [M5 guide](docs/kubernetes-deployment.md).
+Common manifests, local overlay, example Secret and deployment/verification scripts. Generated `overlays/local-runtime/` and `evidence/` remain Git ignored. See [M5 guide](docs/kubernetes-deployment.md).
 
 #### `.env.example`
 
@@ -582,6 +626,10 @@ files, editor configuration, and log files.
 The platform will be developed and validated **locally first**.
 
 M3 uses Jenkins in a Linux container on Docker Desktop, with web access at the host port recorded in the environment profile, persistent storage and access to the host Docker Engine. The active environment runs Jenkins as root with the Docker socket mounted; restrict access to trusted users in this academic lab.
+
+M4 uses the same local Docker engine through Windows PowerShell and Ubuntu WSL2. Its default endpoint is `http://127.0.0.1:5001` (container port 5000), separate from previous milestone containers.
+
+M5 uses the Docker Desktop Kubernetes context, a ClusterIP Service and loopback port-forward on port 5002. M4 remains on its configured host port.
 
 The local environment is the primary development and testing environment
 and may progressively include:
@@ -668,7 +716,13 @@ For the M1–M3 development environment, install:
 
 For M3, build the custom Jenkins image from `jenkins/Dockerfile` and follow the [Jenkins setup guide](docs/jenkins-cicd.md). Docker Desktop must use Linux containers; Java is included in the Jenkins base image.
 
-M4 requires Terraform, WSL Ubuntu and Ansible; M5 requires Docker Desktop Kubernetes and kubectl. Follow the milestone guides for setup. Prometheus and Grafana integration is planned for M6.
+For M4, install Terraform (`>= 1.6.0, < 2.0.0`), use the locked Docker provider 3.6.2, and configure Ubuntu WSL2 with Docker Desktop integration, a normal Linux user, Python 3 and isolated Ansible installation (reference: ansible-core 2.20.12). A verified local CI image is required. See the [M4 prerequisites](docs/infrastructure-automation.md) for the full setup and offline provider option.
+
+For M5, enable Docker Desktop Kubernetes (single-node kubeadm), verify `kubectl`, use Windows PowerShell 5.1 and retain a verified local Linux image. See the [M5 guide](docs/kubernetes-deployment.md).
+
+Later milestones will introduce additional tools such as:
+-   Prometheus
+-   Grafana
 
 ------------------------------------------------------------------------
 
@@ -952,6 +1006,8 @@ __pycache__/
 *.pyd
 .vscode/
 *.log
+infrastructure/
+kubernetes/
 ```
 
 This keeps local development artifacts, Git metadata, environment
@@ -1140,44 +1196,68 @@ git rev-parse HEAD
 
 Compare the image revision with the commit checked out by Jenkins (which should match local HEAD when building the same revision). Full setup and usage are in [the Jenkins guide](docs/jenkins-cicd.md).
 
-## Local infrastructure deployment (M4)
+## Local infrastructure automation (M4)
 
-After configuring local `terraform.tfvars`, installing the locked provider and preparing Ubuntu/Ansible as described in [M4 infrastructure automation guide](docs/infrastructure-automation.md), run from the project root:
-
-```powershell
-.\infrastructure\scripts\deploy-platform.ps1 -WslDistribution Ubuntu -PlanOnly
-```
-
-Review the plan, then run separately:
+From the repository root in Windows PowerShell, create the local variables file only if it does not already exist:
 
 ```powershell
-.\infrastructure\scripts\deploy-platform.ps1 -WslDistribution Ubuntu
+if (-not (Test-Path infrastructure/terraform/terraform.tfvars)) {
+    Copy-Item infrastructure/terraform/terraform.tfvars.example infrastructure/terraform/terraform.tfvars
+}
+code infrastructure/terraform/terraform.tfvars
 ```
 
-If prompted, type `APPLY` only after reviewing the plan. Default application URL: `http://127.0.0.1:5001`. Preserve existing Docker resources.
+Set the Docker endpoint and the verified local image tag; review the remaining defaults. Do not commit this file. Configure Ubuntu WSL2 and Ansible as described in the [M4 guide](docs/infrastructure-automation.md). If provider downloads are unavailable, initialize using the verified local provider mirror and matching lock file before running the script.
+
+```powershell
+& ".\infrastructure\scripts\deploy-platform.ps1" -WslDistribution Ubuntu -PlanOnly
+```
+
+Review the plan. Plan-only mode skips apply, but provider refresh can have side effects; do not treat it as an unconditional read-only guarantee. To deploy:
+
+```powershell
+& ".\infrastructure\scripts\deploy-platform.ps1" -WslDistribution Ubuntu
+"Deployment exit code: $LASTEXITCODE"
+```
+
+Replace `Ubuntu` with the configured WSL distribution if needed. Review all proposed resource changes and type `APPLY` only if they are intended. A no-change plan skips apply. The script exports the current identities, runs Ansible and verifies final consistency and HTTP health.
+
+```powershell
+terraform "-chdir=infrastructure/terraform" state list
+terraform "-chdir=infrastructure/terraform" plan -detailed-exitcode
+"Terraform plan exit code: $LASTEXITCODE"
+Invoke-RestMethod http://127.0.0.1:5001/health
+Get-Content infrastructure/evidence/m4-ansible-automation.log -Tail 5
+python -m pytest -q
+```
+
+Use the configured host port if different from 5001. Expected steady-state results: Terraform plan exit code 0, Ansible `ok=38 changed=0 failed=0`, healthy HTTP response with the configured environment and a passing regression test. For controlled recovery experiments, consult the dedicated guide; do not run unrestricted destruction or Docker pruning.
 
 ## Local Kubernetes deployment (M5)
 
-Follow the [Kubernetes deployment guide](docs/kubernetes-deployment.md) to prepare the local Docker Desktop Kubernetes context. Select your own verified Jenkins image tag (tag only, for example `ci-18` if that is your artifact).
+From the repository root, with Docker Desktop Kubernetes ready, run the reviewed scripts in child Windows PowerShell processes. The default image is resolved from M4 Terraform outputs; alternatively set `$ImageTag` to a verified full local CI image reference and pass `-ImageTag $ImageTag` consistently to all three invocations.
 
 ```powershell
-$ImageTag = Read-Host 'Enter the verified CI image tag (without repository name)'
-.\kubernetes\scripts\deploy-platform.ps1 -ImageTag $ImageTag
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kubernetes\scripts\deploy-kubernetes.ps1 -ValidateOnly
+if ($LASTEXITCODE -ne 0) { throw 'Validation failed' }
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kubernetes\scripts\deploy-kubernetes.ps1
+if ($LASTEXITCODE -ne 0) { throw 'Deployment failed' }
 ```
 
-Stop if deployment returns a nonzero exit code. In a separate terminal, keep this forwarding session running:
+Wait for exactly two ready nonterminating Pods and matching ready endpoints. In a separate terminal, with port 5002 free:
 
 ```powershell
-kubectl --context=docker-desktop port-forward service/ai-devops-platform 5002:5000 -n ai-devops-platform --address=127.0.0.1
+kubectl --context=docker-desktop -n ai-devops port-forward --address=127.0.0.1 service/ai-devops-platform-service 5002:5000
 ```
 
 In the original terminal:
 
 ```powershell
-.\kubernetes\scripts\verify-platform.ps1 -ImageTag $ImageTag -CheckLocalAccess
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\kubernetes\scripts\verify-kubernetes.ps1 -CheckLocalAccess -LocalPort 5002
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
 ```
 
-Expect two ready Pods, two ready Service endpoints and 31 passing checks. The M4 application can coexist on port 5001. Do not apply the placeholder base directly. The M5 scripts are manually initiated; Jenkins does not trigger them.
+Expected: 88/88 for the accepted explicit-image baseline (83 without host checks); counts may depend on image resolution and replica count. Require actual exit 0. Check `http://127.0.0.1:5002/health` for healthy development JSON. Stop your own port-forward with Ctrl+C. Never apply the placeholder image or example Secret directly or print rendered Secret manifests. See the [M5 guide](docs/kubernetes-deployment.md).
 
 # 18. Automated Testing
 
@@ -1313,9 +1393,18 @@ venv/
 __pycache__/
 .pytest_cache/
 *.pyc
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+infrastructure/evidence/
+kubernetes/evidence/
+kubernetes/overlays/local-runtime/
+Local Secret manifests and kubeconfig files
 ```
-
-For M5, keep `kubernetes/evidence/`, `kubernetes/overlays/local-generated/`, local overrides, kubeconfig credentials and local Secret manifests out of Git. Review actual contents as ignore rules do not detect arbitrary secrets.
 
 The following should be committed:
 
@@ -1327,10 +1416,14 @@ Dockerfile (or dockerfile, as tracked)
 app/
 tests/
 docs/
-config/
+infrastructure/terraform/ (HCL, .terraform.lock.hcl, terraform.tfvars.example)
+infrastructure/ansible/ (common configuration and roles)
+infrastructure/scripts/
 kubernetes/base/
 kubernetes/overlays/local/
+kubernetes/examples/secret.example.yaml
 kubernetes/scripts/
+config/
 .env.example
 .gitignore
 README.md
@@ -1579,7 +1672,7 @@ Completed work:
 
 ## M3 --- Jenkins CI/CD
 
-**Status: Completed; consult individual closure records.**
+**Status: Completed.**
 
 Completed technical work:
 
@@ -1589,34 +1682,37 @@ Completed technical work:
 - Intentional test failure and recovery verification.
 - Controlled parameters, validation, alternative builds and invalid-input rejection.
 
-M3 closure is recorded in the individual verification files. The current CI implementation produces local Docker images; Jenkins-triggered deployment and registry publishing are not implemented; M4 provides separately initiated local deployment. See [M3 guide](docs/jenkins-cicd.md).
+The CI implementation produces local Docker images reused by M4. Registry publishing and Jenkins-triggered deployment remain future work. See [M3 guide](docs/jenkins-cicd.md) and individual closure records.
 
 ------------------------------------------------------------------------
 
 ## M4 --- Infrastructure Automation
 
-**Status:** Completed; see individual closure records.
+**Status: Reference implementation available; individual verification and closure tracked separately.**
 
-- Terraform provisions a dedicated Docker bridge network and container from an existing local CI image.
-- Ansible generates private operational configuration and validates resource identities and health.
-- PowerShell integrates planning, approval, deployment, export, verification and convergence.
-- Controlled recovery and reproducibility checks are recorded individually.
+- Dedicated Terraform-managed local Docker network and container.
+- Configurable image, environment, host port and restart policy.
+- Ansible operational configuration and live verification under WSL2.
+- Dynamic Terraform output export and unified operator-approved deployment.
+- Verification procedures for idempotency, outage recovery, drift reconciliation and controlled teardown/recreation.
 
-See [M4 infrastructure automation guide](docs/infrastructure-automation.md).
+See [M4 guide](docs/infrastructure-automation.md) and individual verification records.
 
 ------------------------------------------------------------------------
 
 ## M5 --- Kubernetes Deployment
 
-**Status:** Implemented; individual verification and milestone closure tracked separately.
+**Status: Reference implemented; individual verification and closure tracked separately.**
 
-- Local Kubernetes cluster and declarative Namespace, ConfigMap, Deployment and ClusterIP Service.
-- Kustomize base, shared local overlay and generated individual image overlay.
-- Startup, readiness and liveness probes; resource requests and limits; rolling update strategy.
-- Controlled Pod replacement, scaling, invalid-image rollback, probe recovery and declarative convergence.
-- PowerShell deployment and verification, repeatability and predeployment rejection of unavailable images.
+- Docker Desktop Kubernetes hosts the reference workload in namespace `ai-devops` using Kustomize, a Deployment and a ClusterIP Service.
+- ConfigMaps and a locally managed Opaque Secret supply configuration; startup, readiness and liveness probes use `/health`.
+- Manual scaling, native self-healing, rolling updates, rollback and controlled failure experiments form the verification procedure.
+- PowerShell scripts validate, deploy and verify the selected existing local CI image. The default image is resolved from Terraform outputs; M4 resources remain separate.
+- Namespace recreation and repeated deployment test reproducibility and idempotency. Individual results and closure are recorded separately.
 
-Kubernetes Secrets, registry integration, automated Jenkins-triggered CD, Ingress and autoscaling remain future work. See [M5 guide](docs/kubernetes-deployment.md).
+The reconciled baseline uses two replicas, 3-second HTTP probe timeouts, CPU requests/limits of 100m/250m and memory requests/limits of 64Mi/128Mi per container. Service account token mounting and privilege escalation are disabled; all Linux capabilities are dropped and seccomp uses RuntimeDefault. The common verifier executes 88 checks with host access enabled for the accepted two-replica explicit-image baseline. Both members have passed this runtime baseline; documentation synchronization, final equivalence and Git closure remain separate gates.
+
+See [M5 guide](docs/kubernetes-deployment.md).
 
 ------------------------------------------------------------------------
 
@@ -1745,7 +1841,7 @@ the central product.
 
 ------------------------------------------------------------------------
 
-# 27. Current Milestone Verification
+# 27. Historical M0–M2 Verification and Subsequent Milestone Evidence
 
 M0, M1, and M2 have been completed. The following checks have been
 verified during development:
@@ -1812,17 +1908,29 @@ HTTP 200
 | Invalid image name | Configuration validation fails; later stages skipped |
 | Restored default parameters | Successful build with revision label |
 
-Both members have supplied successful final default-parameter builds and local pytest results. The individual [verification results](docs/verification-results.md) record build numbers, observed outcomes, image IDs, source revisions and any inferred experiment classifications. Subsequent runtime smoke tests and closure are recorded individually. The earlier M2 state above is historical, not a claim that the application container is currently running.
+Both members have supplied successful final default-parameter builds and local pytest results. The individual [verification results](docs/verification-results.md) record build numbers, observed outcomes, image IDs, source revisions and any inferred experiment classifications. M4 includes runtime smoke tests and identity verification of the selected local CI artifact; consult the individual records for results. The earlier M2 state above is historical, not a claim that the application container is currently running.
 
 ------------------------------------------------------------------------
 
-### M4 verification criteria
+### M4 infrastructure verification contract
 
-Successful deployment, Docker and HTTP health, matching Terraform/Ansible identities, no-change Terraform plan, protected unrelated inventories, and reproducibility evidence. See individual verification records for observed results.
+| Scenario | Expected outcome |
+|---|---|
+| Normal deployment and repeat execution | Healthy endpoints; no unnecessary changes |
+| Invalid Terraform inputs | Validation rejects invalid values |
+| Runtime environment override | Testing environment verified, then development restored |
+| Incorrect expected resource identity | Ansible assertion fails |
+| Stopped application | HTTP and Ansible detect outage; reviewed recovery restores service |
+| Operational manifest drift | Check mode predicts correction; normal Ansible run restores contents |
+| Restart policy drift | Terraform reconciles declared policy; Ansible verifies it |
+| Controlled teardown and recreation | Dedicated resources recreated; unrelated inventories preserved |
+| Final recovery verification | No Terraform changes; Ansible idempotent; regression test passes |
 
-### M5 verification criteria
+These are common verification criteria, not a claim that every member has completed them. See [individual verification results](docs/verification-results.md).
 
-Require API readiness, two available replicas and matching ready Service endpoints, correct image and configuration, internal DNS and HTTP health, optional host access, successful controlled recovery, repeatable application of unchanged configuration and rejection of missing images before overlay generation. Record observed results individually. See [M5 guide](docs/kubernetes-deployment.md).
+### M5 Kubernetes verification contract
+
+Expected outcomes: exact local image identity, healthy endpoints, correct configuration and probes, scaling and recovery, safe rollback, 88 checks with host access for the accepted explicit-image baseline, repeat deployment without unwanted recreation, and preserved M4 resources. See [individual verification results](docs/verification-results.md) for actual outcomes.
 
 # 28. Milestone Summary
 
@@ -1831,15 +1939,15 @@ M0  GitHub Repository & Collaboration       Completed
 M1  Project Foundation & Local Development  Completed
 M2  Docker Containerization                 Completed
 M3  Jenkins CI/CD                           Completed
-M4  Infrastructure Automation               Completed; individual closure records
-M5  Kubernetes Deployment                   Implemented; closure tracked individually
+M4  Infrastructure Automation               Reference implemented; individual closure tracked separately
+M5  Kubernetes Deployment                   Reference implemented; individual verification and closure tracked separately
 M6  Monitoring & Observability              Planned
 M7  AI-Powered DevOps Analysis              Planned
 M8  Failure Simulation & Recovery           Planned
 M9  Integration & Final Validation          Planned
 ```
 
-The project has established Jenkins CI and local infrastructure automation; M5 adds local Kubernetes deployment. Consult individual closure records for publication and verification status.
+The project has established Jenkins CI, local M4 infrastructure automation and M5 Kubernetes deployment. Individual M4 verification, documentation and merge status are tracked separately.
 
 The next milestones should continue to use the current Flask reference
 workload while keeping the CI/CD and deployment design sufficiently
@@ -1923,9 +2031,24 @@ Keep the Python application contract (`app/`, `tests/`, `requirements.txt`, `pyt
 
 The local Jenkins root/socket setup is for trusted academic use only. Production isolation, dependency pinning, fresh-job initialization testing, Python 3.12 testing, alternative Dockerfile selection and a second application remain unverified or future work. AI analysis and automated remediation are not implemented in M3.
 
-### Decision 9 --- Local Kubernetes deployment
+### Decision 9 --- Local infrastructure ownership and recovery boundary
 
-Use the existing local CI artifact, explicit Docker Desktop Kubernetes context, shared base and common overlay, and an ignored generated image overlay. Preserve M4 independently. The current reference contract fixes port 5000, environment development and two replicas. Do not treat local Kubernetes as production-ready or automatically integrated with Jenkins.
+Terraform owns the dedicated Docker network and application container. Ansible manages the private operational manifest and verifies the actual runtime; it does not independently provision those Terraform resources. The local image is referenced rather than destroyed with infrastructure. Keep state, saved plans, local variables and evidence out of Git. Docker access is privileged and must remain restricted to trusted users.
+
+Recovery is operator-approved automation, not autonomous AI self-healing. A stopped container was observed to disappear during Terraform planning with the locked Docker provider; refresh is not guaranteed to be side-effect free. Ansible check mode can predict a template change and then fail a content assertion because the file remains unmodified. Reproducibility covers local infrastructure with installed prerequisites and a retained image, not a fresh machine or stateful application. Centralized monitoring, AI analysis, registry publishing and production security remain future work. M5 implements a separate local Kubernetes deployment.
+
+### Decision 10 --- Local Kubernetes deployment boundary
+
+```text
+Existing local CI image (Terraform outputs or explicit tag)
+    -> PowerShell validation and Kustomize public manifests
+    -> Namespace + ConfigMap + protected local Secret
+    -> Deployment -> ReplicaSet -> Pods (port 5000)
+    -> ClusterIP Service -> local port-forward (5002)
+    -> Automated verification of health, identity and configuration
+```
+
+M4 Terraform/Ansible resources remain independent. Jenkins is not automatically invoked. Native Kubernetes recovery is not AI-driven remediation. No registry, HPA, integrated monitoring or production availability guarantee is implemented. Reproducibility covers an existing local cluster with retained prerequisites, not a fresh machine.
 
 ## License
 

@@ -206,3 +206,36 @@ The M4 deployment was healthy at the 14 December technical acceptance. Jenkins w
 | M4 container ID | `ab826dc309e40d40dbf9b90b7361b431b27d83d44e397cb8305e3390a4339325` |
 
 Both host health endpoints returned development/healthy at acceptance. Port forwarding is temporary. The implementation main revision above is the tested source baseline, not the future closure-documentation revision. See [verification results](verification-results.md) for individual acceptance and limitations.
+
+---
+
+## M5 common reconciliation — current environment (19 December 2026)
+
+### Environment and runtime
+
+| Item | Accepted value |
+|---|---|
+| Docker Desktop | 4.102.0 |
+| Docker Engine | 29.10.1 |
+| Kubernetes | v1.36.1 |
+| Docker context | `desktop-linux` |
+| Kubernetes context | `docker-desktop` |
+| Namespace | `ai-devops` |
+| Deployment / container | `ai-devops-platform` / `application` |
+| Service | `ai-devops-platform-service` |
+| ConfigMap / Secret | `ai-devops-platform-config` / `ai-devops-platform-secret` |
+| Ready replicas / endpoints | 2 / 2 |
+| Environment / application port | development / 5000 |
+| M4 host port / temporary M5 host port | 5001 / 5002 |
+| Generated overlay | `kubernetes/overlays/local-runtime` |
+
+### Image and Git identity
+
+- Image: `ai-devops-platform:ci-18`.
+- Image ID: `sha256:c8fb6612792ca613e98e36a2ab108c7964a0289a83f26419615022892ddd5d51`.
+- Reconciliation branch: `feature/m5-common-reconciliation`.
+- Pre-commit baseline: `186ad211f359d5d4409ed8b0f473f364905dc36e` (not a final reconciliation commit).
+
+### Evidence and security boundaries
+
+Local reconciliation evidence is retained outside Git under `M5-Common-Reconciliation-Evidence`; acceptance reference: `R7I-20261219-214740-711`. Actual Secret values, generated runtime manifests, kubeconfig and Terraform state must not be published. M4 and M5 remain independent. Host access is temporary and loopback-only. Current procedures are in [Kubernetes deployment](kubernetes-deployment.md). Earlier sections are historical, including old replica counts, namespace names and script names. Documentation acceptance, team equivalence and Git closure remain pending.

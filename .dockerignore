@@ -12,5 +12,9 @@ __pycache__/
 *.pyd
 .vscode/
 *.log
+
 # M4 - Infrastructure Automation
 infrastructure/
+
+# Kubernetes deployment files
+kubernetes/
