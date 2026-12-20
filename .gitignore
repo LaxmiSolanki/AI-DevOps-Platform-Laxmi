@@ -197,3 +197,18 @@ kubeconfig
 kubeconfig.yaml
 kubeconfig.yml
 *.kubeconfig
+# ========================================
+# M7 - AI-Powered DevOps Analysis
+# ========================================
+
+# Individual AI analysis evidence
+ai_engine/evidence/
+ai_engine/reports/
+
+# Generated local analysis reports
+reports/m7/
+
+# Individual AI provider configuration
+ai_engine/*.local.json
+ai_engine/*.local.yaml
+ai_engine/*.local.yml
