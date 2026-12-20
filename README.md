@@ -85,7 +85,7 @@ application technologies, for example:
 
   Application type               Target support
   ------------------------------ ---------------------------------------
-  Flask                          Reference application
+  Flask                          Reference application; simple M9 onboarding
   FastAPI                        Potential final/reference application
   Django                         Planned/general compatibility
   Node.js / Express              Planned/general compatibility
@@ -93,7 +93,7 @@ application technologies, for example:
   Java / Spring Boot             Planned/general compatibility
   Go applications                Planned/general compatibility
   .NET applications              Planned/general compatibility
-  Static websites                Potential support
+  Static websites                Supported by M9 (root index.html)
   Multi-container applications   Support with additional configuration
 
 > **Important:** "Application-agnostic" does not mean that literally
@@ -172,7 +172,7 @@ Deployment requirements
 The AI could then assist in generating or validating deployment
 configuration.
 
-M7 implements basic repository-marker detection of languages, frameworks and tooling. AI-assisted dependency, port, health-check and deployment configuration discovery and generation remain future capabilities.
+M7 implements repository-marker detection. M9 adds deterministic Flask/static detection, simple requirements inspection and configuration generation using a fixed port 8080 and root HTTP probe. General AI-driven inference remains future work.
 
 ------------------------------------------------------------------------
 
@@ -337,6 +337,23 @@ See [Kubernetes deployment guide](docs/kubernetes-deployment.md).
 - Acceptance baseline: 38 automated tests, live local and Gemini analysis, and missing-key fallback.
 - Real failure/recovery experiments remain M8 work. Individual evidence is kept separately.
 
+## Milestone 8 --- Controlled Failure and Recovery
+
+**Status: Implemented; individual runtime, CI and Git acceptance recorded separately.**
+
+Host-side `recovery_engine` implements approved F01 outage and F02 invalid-image experiments, before/during/after evidence, guarded restoration and interrupted-run recovery. F03 live mismatch injection and F04 live HTTP 5xx injection/recovery remain deferred. See [M8 operations](docs/m8-recovery.md).
+
+## Milestone 9 --- Automated Deployment and Centralized Dashboard
+
+**Status: Implemented; individual acceptance requires live verification, Jenkins and Git closure.**
+
+- Local browser dashboard with live logs, persistent run history, copy controls and generated evidence.
+- Trusted public GitHub simple Flask or static HTML onboarding; built-in static demo.
+- Deterministic Dockerfile, build-template Jenkinsfile and Kubernetes manifest generation; optional Gemini advisory analysis.
+- Direct local Docker build, isolated Kubernetes namespace, server dry-run, rollout and HTTP verification.
+- Reference M6–M8 observability and approved F01/F02 recovery; direct inspection of newly onboarded workloads.
+- Current regression baseline: 59 tests. See [M9 operations](docs/m9-dashboard.md).
+
 # 4. Project Architecture
 
 The final project is planned to evolve toward an application-agnostic
@@ -404,7 +421,7 @@ workload rather than the platform's permanent limitation:
 The platform-level pipeline should be reusable across different
 supported application workloads.
 
-> **Note:** The diagram above describes the target architecture. M1–M7 form the reference implementation, including operator-initiated local infrastructure automation, M6 monitoring and M7 read-only AI analysis. Registry publishing, Jenkins-triggered deployment and autonomous remediation remain unimplemented.
+> **Note:** The diagram above describes the target architecture. M1–M9 form the local reference implementation, including operator-initiated local infrastructure automation, M6 monitoring and M7 read-only AI analysis. Registry publishing, Jenkins-triggered deployment and autonomous AI remediation remain unimplemented; M9 deploys directly using Docker and kubectl.
 
 ## Implemented M3 CI architecture
 
@@ -473,6 +490,21 @@ Prometheus + Loki + Kubernetes API
 ```
 
 The engine runs on the host, not inside the application image. Jenkins runs isolated automated tests without cloud credentials or cluster access.
+
+## Implemented M8–M9 architecture
+
+```text
+Browser (127.0.0.1:8090) -> single dashboard worker
+  -> trusted GitHub source / built-in static demo
+  -> deterministic detection -> optional Gemini advice
+  -> Dockerfile + Jenkins build template + Kubernetes manifest
+  -> Docker build -> isolated namespace -> dry-run -> apply
+  -> rollout -> HTTP verification -> run history and evidence
+  -> reference observation: M7 collectors -> Prometheus / Loki / Kubernetes
+  -> approved reference recovery: M8 journal -> F01/F02 -> restore -> verify
+```
+
+Existing Jenkins CI tests the platform itself. The generated Jenkinsfile is not executed by the dashboard. M4 remains independent; new workloads are inspected directly, not automatically enrolled in reference monitoring.
 
 # 5. Technology Stack
 
@@ -544,7 +576,9 @@ project-root/
 │   ├── test_logging.py
 │   ├── test_ai_analysis.py
 │   ├── test_ai_cli.py
-│   └── test_ai_resilience.py
+│   ├── test_ai_resilience.py
+│   ├── test_m8_recovery.py
+│   └── test_m9_dashboard.py
 │
 ├── ai_engine/
 │   ├── __init__.py
@@ -560,6 +594,8 @@ project-root/
 │   ├── reporter.py
 │   └── cli.py
 │
+├── recovery_engine/ (M8 guarded recovery)
+├── m9_dashboard/ (engine.py, server.py, index.html, __init__.py)
 ├── config/
 │   └── .gitkeep
 │
@@ -570,6 +606,8 @@ project-root/
 │   ├── kubernetes-deployment.md
 │   ├── infrastructure-automation.md
 │   ├── environment-profile.md
+│   ├── m8-recovery.md
+│   ├── m9-dashboard.md
 │   └── verification-results.md
 │
 ├── jenkins/
@@ -1537,9 +1575,22 @@ Modes: `rule_based` (local), `gemini` (validated cloud response), `rule_based_fa
 
 Troubleshooting: check kubectl context, monitoring services and collection errors; check model access, quota and connectivity if fallback occurs. Use local mode when cloud access is unavailable. Do not expose credentials or commit individual reports. Marker detection is not full source-code understanding or automatic configuration generation.
 
+## M8 and M9 operation
+
+Follow [M8 operations](docs/m8-recovery.md) and [M9 dashboard operations](docs/m9-dashboard.md). From the project root with the existing virtual environment active and Docker Desktop Kubernetes ready:
+
+```powershell
+python -m pytest -q
+python -m m9_dashboard.server
+```
+
+Open http://127.0.0.1:8090/. Use one dashboard process and do not run concurrent recovery or deployment commands. Optional Gemini credentials are configured in the server terminal using the M7 secure prompt. No new Python dependency is required. Keep the dashboard loopback-only and deploy only trusted source.
+
 # 18. Automated Testing
 
 With the virtual environment activated, run `python -m pytest -q`. The M6 baseline is **11 passed** on both members' laptops and Jenkins builds. Tests cover application health, metrics and structured logging behavior, including severity, endpoint normalization and suppression of routine successful probe logs. Historical M1–M6 test counts are not current expectations. The M7 acceptance baseline is **38 passed**: 11 regression, 5 analysis, 5 CLI and 17 resilience tests. Jenkins copies `ai_engine/` into its isolated test container. Tests use synthetic data and mocked providers; no live API key is needed.
+
+The M8 baseline is 47 tests; M9 adds 12 for a current acceptance baseline of **59 passed**, verified locally and required in Jenkins. Live Docker/Kubernetes and browser acceptance are separate from unit tests.
 
 # 19. Pytest Configuration
 
@@ -1659,6 +1710,9 @@ tfplan
 infrastructure/evidence/
 kubernetes/evidence/
 kubernetes/overlays/local-runtime/
+ai_engine/evidence/
+recovery_engine/evidence/
+m9_dashboard/runtime/
 Local Secret manifests and kubeconfig files
 ```
 
@@ -1984,35 +2038,11 @@ Implemented; completion is assessed per member using the verification criteria b
 
 ## M8 --- Failure Simulation & Recovery
 
-Planned work:
-
--   Introduce controlled application failures
--   Simulate deployment failures
--   Simulate configuration problems
--   Simulate resource problems
--   Detect failures
--   Analyze failures using the AI layer
--   Validate recovery procedures
-
-------------------------------------------------------------------------
+Implemented: approved F01/F02, guarded restoration and incident evidence. Individual acceptance is recorded separately. F03/F04 live injection remains deferred.
 
 ## M9 --- Integration & Final Validation
 
-Planned work:
-
--   Integrate all major components
--   End-to-end CI/CD validation
--   Monitoring validation
--   AI analysis validation
--   Failure-recovery testing
--   Performance evaluation
--   Security review
--   Final documentation
--   Demonstrate the platform with the final reference application
--   Where practical, demonstrate reuse with at least one additional
-    application type/workload
-
-------------------------------------------------------------------------
+Implemented: centralized dashboard, trusted Flask/static onboarding, generated configuration, direct deployment, reference observability and recovery. Individual runtime, CI and Git acceptance remain required. Webhooks, registry, broader framework support and production hardening remain future work.
 
 # 26. Final Project Goal
 
@@ -2180,11 +2210,11 @@ M4  Infrastructure Automation              Completed
 M5  Kubernetes Deployment                  Completed
 M6  Monitoring & Observability              Completed
 M7  AI-Powered DevOps Analysis              Implemented; individual acceptance
-M8  Failure Simulation & Recovery           Planned
-M9  Integration & Final Validation          Planned
+M8  Failure Simulation & Recovery           Implemented; individual acceptance
+M9  Integration & Final Validation          Implemented; individual acceptance
 ```
 
-M0–M6 are completed by both members. M7 is implemented and eligible for individual closure after successful runtime, CI, merge and documentation verification. M8–M9 remain planned. Individual evidence remains separate.
+M0–M6 are completed by both members. M7 is implemented and eligible for individual closure after successful runtime, CI, merge and documentation verification. M8 and M9 are implemented; individual acceptance is recorded separately. Individual evidence remains separate.
 
 The next milestones should continue to use the current Flask reference
 workload while keeping the CI/CD and deployment design sufficiently
@@ -2227,7 +2257,7 @@ AI-analysis layers.
 
 ### Decision 6 --- AI application onboarding
 
-M7 implements repository-marker language, framework and tooling detection. AI-assisted dependency, port, health-check and deployment requirement inference remains future work.
+M7 implements repository-marker detection; M9 generates configuration deterministically for simple Flask and static HTML. General AI-driven inference remains future work.
 
 ### Decision 7 --- Final demonstration
 
@@ -2293,11 +2323,10 @@ M6 provides metrics, alerts and centralized logs for later AI analysis. No auton
 
 M7 is host-side, read-only and local-first. Cloud AI is opt-in, with allowlisted aggregate data and validated structured responses. Deterministic findings remain authoritative for observed health; AI suggestions are hypotheses and advisory only. No autonomous remediation, configuration generation, production reliability guarantee or unrestricted application onboarding is claimed. M8 will evaluate live failure and operator-controlled recovery.
 
+### Decision 13 --- M8/M9 execution and trust boundary
+
+M8 recovery is predefined, journaled and explicitly approved. M9 uses a single local worker, trusted source only, fixed application port 8080, root HTTP probes and isolated namespaces. Gemini advice is not executed. Source filtering and non-root containers are not a sandbox. No automatic GitHub push trigger, arbitrary repair or production-grade authentication is implemented. Runtime history is private and ignored.
+
 ## License
 
 This project is developed as an academic final-year project.
-
-
-## Milestone 8 — Controlled failure and recovery
-
-Implementation supplied; individual live verification and Git acceptance pending. Host-side `recovery_engine` reuses M7; approved outage and missing-image experiments record before/during/after JSON and restore the original configuration. See [M8 operations](docs/m8-recovery.md). M7 advice is never executed. M9 can reuse the engine and evidence schema.
