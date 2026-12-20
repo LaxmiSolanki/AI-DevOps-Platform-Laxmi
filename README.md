@@ -2296,3 +2296,8 @@ M7 is host-side, read-only and local-first. Cloud AI is opt-in, with allowlisted
 ## License
 
 This project is developed as an academic final-year project.
+
+
+## Milestone 8 — Controlled failure and recovery
+
+Implementation supplied; individual live verification and Git acceptance pending. Host-side `recovery_engine` reuses M7; approved outage and missing-image experiments record before/during/after JSON and restore the original configuration. See [M8 operations](docs/m8-recovery.md). M7 advice is never executed. M9 can reuse the engine and evidence schema.
