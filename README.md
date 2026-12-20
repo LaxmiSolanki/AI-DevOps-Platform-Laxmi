@@ -328,7 +328,7 @@ See [Kubernetes deployment guide](docs/kubernetes-deployment.md).
 
 ## Milestone 7 --- AI-Powered DevOps Analysis
 
-**Status: Implementation available; individual CI and Git closure required.**
+**Status: Implemented; completion is assessed per member using the verification criteria below.**
 
 - Read-only Prometheus, Loki and Kubernetes collectors.
 - Deterministic anomaly detection, possible causes and advisory recommendations.
@@ -1978,7 +1978,7 @@ See [M5 guide](docs/kubernetes-deployment.md).
 
 ## M7 --- AI-Powered DevOps Analysis
 
-Implementation available; individual verification and formal closure required. See sections 3, 4, 17 and 18 for capabilities, operation and tests. Automatic deployment configuration generation and validation remain future work.
+Implemented; completion is assessed per member using the verification criteria below. See sections 3, 4, 17 and 18 for capabilities, operation and tests. Automatic deployment configuration generation and validation remain future work.
 
 ------------------------------------------------------------------------
 
@@ -2179,12 +2179,12 @@ M3  Jenkins CI/CD                           Completed
 M4  Infrastructure Automation              Completed
 M5  Kubernetes Deployment                  Completed
 M6  Monitoring & Observability              Completed
-M7  AI-Powered DevOps Analysis              Implemented; closure pending
+M7  AI-Powered DevOps Analysis              Implemented; individual acceptance
 M8  Failure Simulation & Recovery           Planned
 M9  Integration & Final Validation          Planned
 ```
 
-M0–M6 are completed by both members. M7 implementation is available; individual verification and formal closure are required. M8–M9 remain planned. Individual evidence remains separate.
+M0–M6 are completed by both members. M7 is implemented and eligible for individual closure after successful runtime, CI, merge and documentation verification. M8–M9 remain planned. Individual evidence remains separate.
 
 The next milestones should continue to use the current Flask reference
 workload while keeping the CI/CD and deployment design sufficiently
