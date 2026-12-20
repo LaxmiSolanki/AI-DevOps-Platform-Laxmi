@@ -212,3 +212,6 @@ reports/m7/
 ai_engine/*.local.json
 ai_engine/*.local.yaml
 ai_engine/*.local.yml
+
+# M8 local evidence and recovery journal
+recovery_engine/evidence/

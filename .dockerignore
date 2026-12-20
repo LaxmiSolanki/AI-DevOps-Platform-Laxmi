@@ -18,3 +18,5 @@ infrastructure/
 
 # Kubernetes deployment files
 kubernetes/
+
+recovery_engine/evidence/

@@ -185,11 +185,14 @@ spec:
           image: grafana/alloy:v1.8.3
           args: [run, --server.http.listen-addr=0.0.0.0:12345, --storage.path=/tmp/alloy, /etc/alloy/config.alloy]
           resources:
-            requests: {cpu: 25m, memory: 64Mi}
-            limits: {cpu: 200m, memory: 128Mi}
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
           readinessProbe:
             httpGet: {path: /-/ready, port: 12345}
-            periodSeconds: 5
+            initialDelaySeconds: 15
+            timeoutSeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6
           volumeMounts:
             - {name: config, mountPath: /etc/alloy, readOnly: true}
       volumes:
