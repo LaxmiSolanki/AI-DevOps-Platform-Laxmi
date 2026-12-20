@@ -10,7 +10,7 @@ AI-assisted troubleshooting** into a single platform.
 
 ------------------------------------------------------------------------
 
-**Shared documentation:** This README is maintained identically in both group repositories. Use [environment profile](docs/environment-profile.md) for local settings and [verification results](docs/verification-results.md) for individual evidence. The six common files are this README, the architecture, project overview, Jenkins CI/CD guide infrastructure automation guide and Kubernetes deployment guide. Individual verification and milestone closure are recorded separately. The tracked source files in each repository are authoritative.
+**Master documentation:** This root README is the single maintained project-wide README for both repositories. Update it at every milestone. Existing detailed guides under `docs/` remain supporting references, not competing master READMEs. Keep local settings and individual evidence in [environment profile](docs/environment-profile.md) and [verification results](docs/verification-results.md). Tracked source is authoritative.
 
 ## 1. Project Overview
 
@@ -206,10 +206,11 @@ Flask Application
        │
        ├── GET /
        │
-       └── GET /health
+       ├── GET /health
+       └── GET /metrics (M6)
 ```
 
-This application is the current reference workload for M1–M5. It is
+This application is the current reference workload for M1–M6. It is
 intentionally simple so that the project can establish the DevOps
 pipeline before increasing application complexity.
 
@@ -288,7 +289,7 @@ See [Jenkins CI/CD guide](docs/jenkins-cicd.md) for setup, commands, final Pipel
 
 ## Milestone 4 --- Infrastructure Automation
 
-**Status: Reference implementation available; individual verification and closure tracked separately.**
+**Status: Completed by both members (19 December 2026).**
 
 - Terraform provisions a dedicated Docker bridge network and application container using an existing local CI image.
 - Ansible runs under Ubuntu WSL2, generates a private operational manifest and verifies the live Docker resources and HTTP endpoints.
@@ -301,7 +302,7 @@ See [Infrastructure automation guide](docs/infrastructure-automation.md) for set
 
 ## Milestone 5 --- Kubernetes Deployment
 
-**Status: Reference implemented; individual verification and closure tracked separately.**
+**Status: Completed by both members (19 December 2026).**
 
 - Docker Desktop Kubernetes hosts the reference workload in namespace `ai-devops` using Kustomize, a Deployment and a ClusterIP Service.
 - ConfigMaps and a locally managed Opaque Secret supply configuration; startup, readiness and liveness probes use `/health`.
@@ -309,11 +310,22 @@ See [Infrastructure automation guide](docs/infrastructure-automation.md) for set
 - PowerShell scripts validate, deploy and verify the selected existing local CI image. The default image is resolved from Terraform outputs; M4 resources remain separate.
 - Namespace recreation and repeated deployment test reproducibility and idempotency. Individual results and closure are recorded separately.
 
-The reconciled baseline uses two replicas, 3-second HTTP probe timeouts, CPU requests/limits of 100m/250m and memory requests/limits of 64Mi/128Mi per container. Service account token mounting and privilege escalation are disabled; all Linux capabilities are dropped and seccomp uses RuntimeDefault. The common verifier executes 88 checks with host access enabled for the accepted two-replica explicit-image baseline. Both members have passed this runtime baseline; documentation synchronization, final equivalence and Git closure remain separate gates.
+The reconciled baseline uses two replicas, 3-second HTTP probe timeouts, CPU requests/limits of 100m/250m and memory requests/limits of 64Mi/128Mi per container. Service account token mounting and privilege escalation are disabled; all Linux capabilities are dropped and seccomp uses RuntimeDefault. The common verifier executes 88 checks with host access enabled for the accepted two-replica explicit-image baseline. Both members have passed this runtime baseline; formal Git closure was subsequently completed by both members.
 
 See [Kubernetes deployment guide](docs/kubernetes-deployment.md).
 
 ------------------------------------------------------------------------
+
+## Milestone 6 --- Monitoring, Observability & Centralized Logging
+
+**Status: Completed by both members (20 December 2026).**
+
+- Flask Prometheus instrumentation and structured JSON request logs.
+- Prometheus application discovery, cAdvisor and kube-state-metrics; eight Grafana dashboard panels.
+- Three alert rules, verified firing and recovery experiments.
+- Loki and Grafana Alloy centralized logs, Grafana datasource provisioning.
+- Eleven automated tests passed locally and in Jenkins; deployed images verified.
+- Both members completed runtime verification and Git closure. M7 AI analysis is not yet implemented.
 
 # 4. Project Architecture
 
@@ -382,7 +394,7 @@ workload rather than the platform's permanent limitation:
 The platform-level pipeline should be reusable across different
 supported application workloads.
 
-> **Note:** The diagram above describes the target architecture. M1–M5 form the reference implementation, including operator-initiated local infrastructure automation. Registry publishing, Jenkins-triggered deployment, integrated monitoring and AI analysis remain future work.
+> **Note:** The diagram above describes the target architecture. M1–M6 form the reference implementation, including operator-initiated local infrastructure automation. Registry publishing, Jenkins-triggered deployment and AI analysis remain future work. Monitoring is implemented in M6.
 
 ## Implemented M3 CI architecture
 
@@ -426,7 +438,18 @@ Existing local CI image (Terraform outputs or explicit tag)
     -> Automated verification of health, identity and configuration
 ```
 
-M4 Terraform/Ansible resources remain independent. Jenkins is not automatically invoked. Native Kubernetes recovery is not AI-driven remediation. No registry, HPA, integrated monitoring or production availability guarantee is implemented. Reproducibility covers an existing local cluster with retained prerequisites, not a fresh machine.
+M4 Terraform/Ansible resources remain independent. Jenkins is not automatically invoked. Native Kubernetes recovery is not AI-driven remediation. No registry, HPA or production availability guarantee is implemented. M6 adds monitoring. Reproducibility covers an existing local cluster with retained prerequisites, not a fresh machine.
+
+## Implemented M6 observability architecture
+
+```text
+Flask Pods (ai-devops) -> /metrics -> Prometheus -> Grafana
+Kubernetes API / cAdvisor / kube-state-metrics -> Prometheus
+Flask stdout JSON -> Alloy (Kubernetes pod log API) -> Loki -> Grafana Explore
+Prometheus -> alert rules (no Alertmanager)
+```
+
+Monitoring runs in namespace `monitoring`; M4 remains independent. Grafana, Prometheus and Loki storage is ephemeral. AI diagnosis and autonomous remediation are not implemented.
 
 # 5. Technology Stack
 
@@ -476,8 +499,7 @@ The project will progressively use the following technologies.
                                      Linux control environment
   ---------------------------------------------------------------------
 
-Technologies will be introduced gradually according to the project
-milestones.
+Loki stores centralized logs; Grafana Alloy collects application pod logs; kube-state-metrics exposes Kubernetes object state; prometheus-client instruments Flask. These are implemented in M6. AI/LLM remains planned.
 
 ------------------------------------------------------------------------
 
@@ -490,6 +512,7 @@ project-root/
 │
 ├── app/
 │   ├── __init__.py
+│   ├── logging_config.py
 │   └── main.py
 │
 ├── tests/
@@ -521,6 +544,10 @@ project-root/
 │   ├── examples/
 │   └── scripts/
 │
+├── monitoring/
+│   ├── prometheus/stack.yaml
+│   ├── grafana/stack.yaml
+│   └── logging/ (stack.yaml, grafana-datasource-patch.json)
 ├── Jenkinsfile
 ├── .dockerignore
 ├── .env.example
@@ -720,9 +747,7 @@ For M4, install Terraform (`>= 1.6.0, < 2.0.0`), use the locked Docker provider 
 
 For M5, enable Docker Desktop Kubernetes (single-node kubeadm), verify `kubectl`, use Windows PowerShell 5.1 and retain a verified local Linux image. See the [M5 guide](docs/kubernetes-deployment.md).
 
-Later milestones will introduce additional tools such as:
--   Prometheus
--   Grafana
+M6 requires the existing M5 cluster, an instrumented local CI image, and the monitoring images described in section 17. AI tooling is planned for M7.
 
 ------------------------------------------------------------------------
 
@@ -944,6 +969,10 @@ can be used by deployment and orchestration systems to determine whether
 the application is healthy.
 
 ------------------------------------------------------------------------
+
+## Metrics endpoint (M6)
+
+`GET /metrics` exposes Prometheus text-format metrics. Keep access local or internal.
 
 # 17. Docker Containerization
 
@@ -1259,31 +1288,176 @@ if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
 
 Expected: 88/88 for the accepted explicit-image baseline (83 without host checks); counts may depend on image resolution and replica count. Require actual exit 0. Check `http://127.0.0.1:5002/health` for healthy development JSON. Stop your own port-forward with Ctrl+C. Never apply the placeholder image or example Secret directly or print rendered Secret manifests. See the [M5 guide](docs/kubernetes-deployment.md).
 
+## M6 monitoring installation and operation
+
+### Prerequisites
+
+- Docker Desktop with Kubernetes enabled.
+- Existing M5 Kubernetes application deployment.
+- M6 instrumented application image deployed.
+- Required monitoring container images available locally.
+- Kubernetes context: docker-desktop.
+
+### Installation
+
+Apply the Prometheus stack first to create the monitoring namespace.
+
+    kubectl --context docker-desktop apply -f monitoring/prometheus/stack.yaml
+
+Provision the grafana-admin Secret in the monitoring namespace
+with key password locally before applying Grafana.
+Never commit passwords, tokens or encoded Secret values.
+
+    kubectl --context docker-desktop apply -f monitoring/logging/stack.yaml
+    kubectl --context docker-desktop apply -f monitoring/grafana/stack.yaml
+
+Prometheus and Grafana use locally available images with
+imagePullPolicy Never. Loki and Alloy use versioned images.
+
+Grafana provisions both Prometheus and Loki datasources
+and the M6 monitoring dashboard.
+
+The datasource patch JSON is retained as a recovery reference.
+It is not required for a fresh installation.
+
+Existing Grafana pods require replacement to reload subPath
+provisioning files. Pod replacement loses ephemeral database state.
+
+### Environment-specific Alloy configuration
+
+The common manifest uses the resource profile verified on
+Laxmi's laptop.
+
+For environments requiring additional CPU allowance and
+relaxed readiness probes, use the following optional override
+in PowerShell.
+
+This profile was verified on Upasana's laptop.
+
+    $Patch = @{
+        spec = @{
+            template = @{
+                spec = @{
+                    containers = @(
+                        @{
+                            name = 'alloy'
+                            resources = @{
+                                requests = @{
+                                    cpu = '100m'
+                                    memory = '64Mi'
+                                }
+                                limits = @{
+                                    cpu = '1000m'
+                                    memory = '128Mi'
+                                }
+                            }
+                            readinessProbe = @{
+                                initialDelaySeconds = 15
+                                timeoutSeconds = 5
+                                periodSeconds = 10
+                                failureThreshold = 6
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    $PatchFile = Join-Path $env:TEMP 'm6-alloy-profile.json'
+    $Patch | ConvertTo-Json -Depth 15 |
+        Set-Content -LiteralPath $PatchFile -Encoding ASCII
+
+    kubectl --context docker-desktop -n monitoring patch deployment alloy --type=strategic --patch-file $PatchFile
+
+    Remove-Item -LiteralPath $PatchFile
+
+    kubectl --context docker-desktop -n monitoring rollout status deployment/alloy --timeout=300s
+
+Apply this override only when required.
+Reapplying the common manifest may reset these settings.
+
+### Verification
+
+    kubectl --context docker-desktop -n monitoring get deployments
+    kubectl --context docker-desktop -n ai-devops get deployments
+
+Verify that all five monitoring deployments are ready:
+
+- Prometheus
+- Grafana
+- kube-state-metrics
+- Loki
+- Alloy
+
+### Grafana access
+
+    kubectl --context docker-desktop -n monitoring port-forward svc/grafana 3000:3000 --address 127.0.0.1
+
+Open http://127.0.0.1:3000 in a browser.
+
+Login as admin using the locally provisioned password.
+Keep the Kubernetes Secret synchronized with any UI password change.
+
+In Grafana Explore, select Loki and query:
+
+    {service="ai-devops-platform"} |= "http_request"
+
+Use a recent time range and generate application requests
+when verifying fresh logs.
+
+### Verification outcome
+
+Both Laxmi Solanki and Upasana Parmar successfully completed
+M6 runtime verification, including application health,
+Prometheus targets, alert rules and centralized logging.
+
+### Known limitations
+
+- Monitoring data is ephemeral.
+- Alertmanager notifications are not configured.
+- Production high availability is not implemented.
+- Internal Loki authentication is not enabled.
+- Prometheus and Grafana depend on locally available images.
+- Environment-specific Alloy settings may be required.
+- Intermittent Alloy readiness and API communication timeouts
+  were observed on Upasana's laptop. A controlled restart
+  restored functionality, but the underlying cause remains
+  unconfirmed.
+- Long-term stability and complete fresh installation have
+  not been established during final closure.
+
+### M6 technical contract and verification
+
+Dependencies: `prometheus-client==0.22.1` alongside Flask, pytest and python-dotenv. `app/main.py` exposes request counter `http_requests_total`, duration histogram `http_request_duration_seconds`, in-progress gauge `http_requests_in_progress` and platform environment information. `app/logging_config.py` emits JSON with timestamp, level, service, environment, event, method, endpoint, status and duration_ms. Successful health and metrics requests are suppressed from structured logs. Do not log secrets, raw query strings or headers; framework error logs may still contain sensitive data.
+
+Use the actual successful Jenkins image tag, not an older M5 image. M6 uses Prometheus and Grafana local `latest` images, kube-state-metrics v2.15.0, Loki 3.5.0 and Alloy v1.8.3. The application namespace is `ai-devops`; monitoring namespace is `monitoring`. Preserve existing M4 resources. The base Alloy profile requests 25m CPU and 64Mi memory, limits 200m CPU and 128Mi memory; the optional profile above is environment-specific.
+
+```powershell
+$Context = 'docker-desktop'
+$Base = '/api/v1/namespaces/monitoring/services/http:prometheus:9090/proxy'
+(kubectl --context $Context get --raw "$Base/api/v1/targets" | ConvertFrom-Json).data.activeTargets | Select-Object health, scrapeUrl
+(kubectl --context $Context get --raw "$Base/api/v1/rules" | ConvertFrom-Json).data.groups.rules | Select-Object name,state,health
+python -m pytest -q
+```
+
+Expected: all targets up (application replicas plus three infrastructure/self targets), three healthy inactive rules at steady state, eleven tests passing, all five monitoring deployments ready, fresh INFO 200 and WARNING 404 logs visible in Loki, healthy application and independent M4 container.
+
+Alert rules (60-second pending duration):
+
+| Rule | PromQL |
+|---|---|
+| ApplicationUnavailable | `(sum(up{job="application"}) or vector(0)) == 0` |
+| ApplicationReplicaMismatch | `kube_deployment_status_replicas_available{deployment="ai-devops-platform",namespace="ai-devops"} < kube_deployment_spec_replicas{deployment="ai-devops-platform",namespace="ai-devops"}` |
+| ApplicationHttpErrors | `sum(rate(http_requests_total{job="application",status=~"5.."}[5m])) > 0` |
+
+Controlled lab experiments verified on both laptops: scale application to zero and restore the original replica count; use a temporary pod ResourceQuota to prevent one extra replica, then restore count and remove the quota; generate HTTP 500 responses in an isolated temporary pod with temporary Prometheus scrape configuration, then allow the rate window to clear, restore original configuration and remove the pod. Never run these experiments on production. Preserve original replica counts and configuration before experiments. Verify recovery and inactive rules after each. The HTTP-error experiment requires careful temporary scrape configuration and is documented in the M6 guidebook; do not modify the normal application to introduce a permanent failure route.
+
+Prometheus retention is 24h/200MB; Loki retention is configured for 24h. Storage is bounded and ephemeral, not durable backup. Grafana is exposed through loopback port-forward only. Do not commit Secret values. The eight dashboard panels cover targets, request rate, latency, HTTP errors, memory, CPU, available and desired replicas.
+
 # 18. Automated Testing
 
-The project uses `pytest` for automated testing.
-
-Make sure the virtual environment is active.
-
-Run:
-
-``` powershell
-python -m pytest
-```
-
-Expected result:
-
-``` text
-1 passed
-```
-
-The current test verifies that:
-
--   The `/health` endpoint exists.
--   The endpoint returns HTTP status `200`.
--   The response reports the application as healthy.
-
-------------------------------------------------------------------------
+With the virtual environment activated, run `python -m pytest -q`. The M6 baseline is **11 passed** on both members' laptops and Jenkins builds. Tests cover application health, metrics and structured logging behavior, including severity, endpoint normalization and suppression of routine successful probe logs. Historical M1–M5 test counts are not current expectations.
 
 # 19. Pytest Configuration
 
@@ -1328,7 +1502,7 @@ Do not normally develop directly on `main`.
 
 ``` bash
 git checkout main
-git pull origin main
+git pull --ff-only origin main
 ```
 
 ## Create a feature branch
@@ -1378,7 +1552,7 @@ feature/<feature-name>
       main
 ```
 
-Changes should be reviewed and merged through the Pull Request workflow.
+Changes should be reviewed and merged through the Pull Request workflow. Select **Create a merge commit** to preserve ancestry. Verify clean local main, equality with origin/main and feature ancestry after merging. Avoid direct pushes and protection bypasses.
 
 ------------------------------------------------------------------------
 
@@ -1688,7 +1862,7 @@ The CI implementation produces local Docker images reused by M4. Registry publis
 
 ## M4 --- Infrastructure Automation
 
-**Status: Reference implementation available; individual verification and closure tracked separately.**
+**Status: Completed by both members (19 December 2026).**
 
 - Dedicated Terraform-managed local Docker network and container.
 - Configurable image, environment, host port and restart policy.
@@ -1702,7 +1876,7 @@ See [M4 guide](docs/infrastructure-automation.md) and individual verification re
 
 ## M5 --- Kubernetes Deployment
 
-**Status: Reference implemented; individual verification and closure tracked separately.**
+**Status: Completed by both members (19 December 2026).**
 
 - Docker Desktop Kubernetes hosts the reference workload in namespace `ai-devops` using Kustomize, a Deployment and a ClusterIP Service.
 - ConfigMaps and a locally managed Opaque Secret supply configuration; startup, readiness and liveness probes use `/health`.
@@ -1710,7 +1884,7 @@ See [M4 guide](docs/infrastructure-automation.md) and individual verification re
 - PowerShell scripts validate, deploy and verify the selected existing local CI image. The default image is resolved from Terraform outputs; M4 resources remain separate.
 - Namespace recreation and repeated deployment test reproducibility and idempotency. Individual results and closure are recorded separately.
 
-The reconciled baseline uses two replicas, 3-second HTTP probe timeouts, CPU requests/limits of 100m/250m and memory requests/limits of 64Mi/128Mi per container. Service account token mounting and privilege escalation are disabled; all Linux capabilities are dropped and seccomp uses RuntimeDefault. The common verifier executes 88 checks with host access enabled for the accepted two-replica explicit-image baseline. Both members have passed this runtime baseline; documentation synchronization, final equivalence and Git closure remain separate gates.
+The reconciled baseline uses two replicas, 3-second HTTP probe timeouts, CPU requests/limits of 100m/250m and memory requests/limits of 64Mi/128Mi per container. Service account token mounting and privilege escalation are disabled; all Linux capabilities are dropped and seccomp uses RuntimeDefault. The common verifier executes 88 checks with host access enabled for the accepted two-replica explicit-image baseline. Both members have passed this runtime baseline; formal Git closure was subsequently completed by both members.
 
 See [M5 guide](docs/kubernetes-deployment.md).
 
@@ -1718,17 +1892,7 @@ See [M5 guide](docs/kubernetes-deployment.md).
 
 ## M6 --- Monitoring & Observability
 
-Planned work:
-
--   Prometheus
--   Grafana
--   Application metrics
--   Infrastructure metrics
--   Dashboards
--   Alerts
--   Log collection
-
-------------------------------------------------------------------------
+**Status: Completed.** Metrics, dashboards, three alert rules, structured logs, Loki and Alloy implemented and verified by both members. See section 17 for operation and limitations.
 
 ## M7 --- AI-Powered DevOps Analysis
 
@@ -1939,15 +2103,15 @@ M0  GitHub Repository & Collaboration       Completed
 M1  Project Foundation & Local Development  Completed
 M2  Docker Containerization                 Completed
 M3  Jenkins CI/CD                           Completed
-M4  Infrastructure Automation               Reference implemented; individual closure tracked separately
-M5  Kubernetes Deployment                   Reference implemented; individual verification and closure tracked separately
-M6  Monitoring & Observability              Planned
+M4  Infrastructure Automation              Completed
+M5  Kubernetes Deployment                  Completed
+M6  Monitoring & Observability              Completed
 M7  AI-Powered DevOps Analysis              Planned
 M8  Failure Simulation & Recovery           Planned
 M9  Integration & Final Validation          Planned
 ```
 
-The project has established Jenkins CI, local M4 infrastructure automation and M5 Kubernetes deployment. Individual M4 verification, documentation and merge status are tracked separately.
+M0–M6 are completed by both members. M7–M9 remain pending implementation. Individual evidence remains separate.
 
 The next milestones should continue to use the current Flask reference
 workload while keeping the CI/CD and deployment design sufficiently
@@ -2035,7 +2199,7 @@ The local Jenkins root/socket setup is for trusted academic use only. Production
 
 Terraform owns the dedicated Docker network and application container. Ansible manages the private operational manifest and verifies the actual runtime; it does not independently provision those Terraform resources. The local image is referenced rather than destroyed with infrastructure. Keep state, saved plans, local variables and evidence out of Git. Docker access is privileged and must remain restricted to trusted users.
 
-Recovery is operator-approved automation, not autonomous AI self-healing. A stopped container was observed to disappear during Terraform planning with the locked Docker provider; refresh is not guaranteed to be side-effect free. Ansible check mode can predict a template change and then fail a content assertion because the file remains unmodified. Reproducibility covers local infrastructure with installed prerequisites and a retained image, not a fresh machine or stateful application. Centralized monitoring, AI analysis, registry publishing and production security remain future work. M5 implements a separate local Kubernetes deployment.
+Recovery is operator-approved automation, not autonomous AI self-healing. A stopped container was observed to disappear during Terraform planning with the locked Docker provider; refresh is not guaranteed to be side-effect free. Ansible check mode can predict a template change and then fail a content assertion because the file remains unmodified. Reproducibility covers local infrastructure with installed prerequisites and a retained image, not a fresh machine or stateful application. AI analysis, registry publishing and production security remain future work; centralized monitoring is implemented in M6. M5 implements a separate local Kubernetes deployment.
 
 ### Decision 10 --- Local Kubernetes deployment boundary
 
@@ -2048,7 +2212,11 @@ Existing local CI image (Terraform outputs or explicit tag)
     -> Automated verification of health, identity and configuration
 ```
 
-M4 Terraform/Ansible resources remain independent. Jenkins is not automatically invoked. Native Kubernetes recovery is not AI-driven remediation. No registry, HPA, integrated monitoring or production availability guarantee is implemented. Reproducibility covers an existing local cluster with retained prerequisites, not a fresh machine.
+M4 Terraform/Ansible resources remain independent. Jenkins is not automatically invoked. Native Kubernetes recovery is not AI-driven remediation. No registry, HPA or production availability guarantee is implemented. M6 adds monitoring. Reproducibility covers an existing local cluster with retained prerequisites, not a fresh machine.
+
+### Decision 11 --- Observability boundary
+
+M6 provides metrics, alerts and centralized logs for later AI analysis. No autonomous recovery, external alert notification, production HA or long-term stability guarantee is claimed. Keep the root README current after every milestone; retain supporting guides and individual evidence separately.
 
 ## License
 
