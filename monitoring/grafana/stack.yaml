@@ -1,0 +1,128 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: monitoring
+data:
+  datasource.yaml: |-
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: m6-prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus.monitoring.svc:9090
+        isDefault: true
+        editable: false
+      - name: Loki
+        uid: m6-loki
+        type: loki
+        access: proxy
+        url: http://loki.monitoring.svc:3100
+        isDefault: false
+        editable: false
+  dashboard.yaml: "apiVersion: 1\nproviders:\n- name: M6\n  options:\n    path: /var/lib/grafana/dashboards\n\
+    \  type: file\n"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard
+  namespace: monitoring
+data:
+  platform.json: '{"uid": "m6-platform", "title": "AI DevOps Platform - M6", "schemaVersion":
+    39, "version": 1, "refresh": "30s", "time": {"from": "now-15m", "to": "now"},
+    "panels": [{"id": 1, "title": "Application targets UP", "type": "timeseries",
+    "datasource": {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x":
+    0, "y": 0, "w": 12, "h": 8}, "targets": [{"refId": "A", "expr": "sum(up{job=\"application\"})",
+    "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides":
+    []}}, {"id": 2, "title": "Requests per second", "type": "timeseries", "datasource":
+    {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x": 12, "y": 0, "w":
+    12, "h": 8}, "targets": [{"refId": "A", "expr": "sum(rate(http_requests_total{job=\"application\"}[5m]))",
+    "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides":
+    []}}, {"id": 3, "title": "Mean latency (seconds)", "type": "timeseries", "datasource":
+    {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x": 0, "y": 8, "w":
+    12, "h": 8}, "targets": [{"refId": "A", "expr": "sum(rate(http_request_duration_seconds_sum{job=\"application\"}[5m]))
+    / sum(rate(http_request_duration_seconds_count{job=\"application\"}[5m]))", "legendFormat":
+    "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}}, {"id":
+    4, "title": "HTTP 5xx per second", "type": "timeseries", "datasource": {"type":
+    "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x": 12, "y": 8, "w": 12, "h":
+    8}, "targets": [{"refId": "A", "expr": "sum(rate(http_requests_total{job=\"application\",status=~\"5..\"}[5m]))
+    or vector(0)", "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit":
+    "reqps"}, "overrides": []}}, {"id": 5, "title": "Application memory", "type":
+    "timeseries", "datasource": {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos":
+    {"x": 0, "y": 16, "w": 12, "h": 8}, "targets": [{"refId": "A", "expr": "sum by
+    (pod) (container_memory_working_set_bytes{namespace=\"ai-devops\",pod=~\"ai-devops-platform-.*\"})",
+    "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides":
+    []}}, {"id": 6, "title": "Application CPU cores", "type": "timeseries", "datasource":
+    {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x": 12, "y": 16,
+    "w": 12, "h": 8}, "targets": [{"refId": "A", "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"ai-devops\",pod=~\"ai-devops-platform-.*\",cpu=\"total\"}[5m]))",
+    "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides":
+    []}}, {"id": 7, "title": "Available replicas", "type": "timeseries", "datasource":
+    {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x": 0, "y": 24, "w":
+    12, "h": 8}, "targets": [{"refId": "A", "expr": "kube_deployment_status_replicas_available{namespace=\"ai-devops\",deployment=\"ai-devops-platform\"}",
+    "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides":
+    []}}, {"id": 8, "title": "Desired replicas", "type": "timeseries", "datasource":
+    {"type": "prometheus", "uid": "m6-prometheus"}, "gridPos": {"x": 12, "y": 24,
+    "w": 12, "h": 8}, "targets": [{"refId": "A", "expr": "kube_deployment_spec_replicas{namespace=\"ai-devops\",deployment=\"ai-devops-platform\"}",
+    "legendFormat": "{{pod}}"}], "fieldConfig": {"defaults": {"unit": "short"}, "overrides":
+    []}}]}'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 900
+  selector:
+    matchLabels: {app: grafana}
+  template:
+    metadata:
+      labels: {app: grafana}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 472
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: grafana
+        image: grafana/grafana:latest
+        imagePullPolicy: Never
+        env:
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: grafana-admin, key: password}
+        - {name: GF_USERS_ALLOW_SIGN_UP, value: 'false'}
+        - {name: GF_ANALYTICS_REPORTING_ENABLED, value: 'false'}
+        ports: [{containerPort: 3000}]
+        resources:
+          requests: {cpu: 50m, memory: 96Mi}
+          limits: {cpu: 1000m, memory: 512Mi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        readinessProbe:
+          httpGet: {path: /api/health, port: 3000}
+        volumeMounts:
+        - {name: data, mountPath: /var/lib/grafana}
+        - {name: provisioning, mountPath: /etc/grafana/provisioning/datasources/datasource.yaml, subPath: datasource.yaml, readOnly: true}
+        - {name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/dashboard.yaml, subPath: dashboard.yaml, readOnly: true}
+        - {name: dashboards, mountPath: /var/lib/grafana/dashboards, readOnly: true}
+      volumes:
+      - name: data
+        emptyDir: {sizeLimit: 512Mi}
+      - name: provisioning
+        configMap: {name: grafana-provisioning}
+      - name: dashboards
+        configMap: {name: grafana-dashboard}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  selector: {app: grafana}
+  ports: [{name: http, port: 3000, targetPort: 3000}]
