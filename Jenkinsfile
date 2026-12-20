@@ -146,6 +146,7 @@ pipeline {
                     trap 'docker rm -f "$TEST_CONTAINER" >/dev/null 2>&1 || true' EXIT
 
                     docker cp app "$TEST_CONTAINER":/workspace/
+                    docker cp ai_engine "$TEST_CONTAINER":/workspace/
                     docker cp tests "$TEST_CONTAINER":/workspace/
                     docker cp requirements.txt "$TEST_CONTAINER":/workspace/
                     docker cp pytest.ini "$TEST_CONTAINER":/workspace/

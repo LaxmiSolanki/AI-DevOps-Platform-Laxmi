@@ -172,8 +172,7 @@ Deployment requirements
 The AI could then assist in generating or validating deployment
 configuration.
 
-This is a **future capability**, not a claim that the current
-implementation already performs automatic application discovery.
+M7 implements basic repository-marker detection of languages, frameworks and tooling. AI-assisted dependency, port, health-check and deployment configuration discovery and generation remain future capabilities.
 
 ------------------------------------------------------------------------
 
@@ -325,7 +324,18 @@ See [Kubernetes deployment guide](docs/kubernetes-deployment.md).
 - Three alert rules, verified firing and recovery experiments.
 - Loki and Grafana Alloy centralized logs, Grafana datasource provisioning.
 - Eleven automated tests passed locally and in Jenkins; deployed images verified.
-- Both members completed runtime verification and Git closure. M7 AI analysis is not yet implemented.
+- Both members completed M6 runtime verification and Git closure.
+
+## Milestone 7 --- AI-Powered DevOps Analysis
+
+**Status: Implementation available; individual CI and Git closure required.**
+
+- Read-only Prometheus, Loki and Kubernetes collectors.
+- Deterministic anomaly detection, possible causes and advisory recommendations.
+- Optional Gemini cloud analysis with allowlisted aggregate evidence and local fallback.
+- Repository-marker application detection, CLI and JSON reports.
+- Acceptance baseline: 38 automated tests, live local and Gemini analysis, and missing-key fallback.
+- Real failure/recovery experiments remain M8 work. Individual evidence is kept separately.
 
 # 4. Project Architecture
 
@@ -394,7 +404,7 @@ workload rather than the platform's permanent limitation:
 The platform-level pipeline should be reusable across different
 supported application workloads.
 
-> **Note:** The diagram above describes the target architecture. M1–M6 form the reference implementation, including operator-initiated local infrastructure automation. Registry publishing, Jenkins-triggered deployment and AI analysis remain future work. Monitoring is implemented in M6.
+> **Note:** The diagram above describes the target architecture. M1–M7 form the reference implementation, including operator-initiated local infrastructure automation, M6 monitoring and M7 read-only AI analysis. Registry publishing, Jenkins-triggered deployment and autonomous remediation remain unimplemented.
 
 ## Implemented M3 CI architecture
 
@@ -449,7 +459,20 @@ Flask stdout JSON -> Alloy (Kubernetes pod log API) -> Loki -> Grafana Explore
 Prometheus -> alert rules (no Alertmanager)
 ```
 
-Monitoring runs in namespace `monitoring`; M4 remains independent. Grafana, Prometheus and Loki storage is ephemeral. AI diagnosis and autonomous remediation are not implemented.
+Monitoring runs in namespace `monitoring`; M4 remains independent. Grafana, Prometheus and Loki storage is ephemeral. M7 consumes this monitoring data for read-only diagnosis; autonomous remediation is not implemented.
+
+## Implemented M7 analysis architecture
+
+```text
+Prometheus + Loki + Kubernetes API
+    -> kubectl service proxy / read-only collectors
+    -> deterministic findings and observed health
+    -> optional allowlisted aggregate payload -> Gemini REST API
+    -> validated advisory response or local fallback
+    -> CLI + JSON report (with repository-marker detection)
+```
+
+The engine runs on the host, not inside the application image. Jenkins runs isolated automated tests without cloud credentials or cluster access.
 
 # 5. Technology Stack
 
@@ -499,7 +522,7 @@ The project will progressively use the following technologies.
                                      Linux control environment
   ---------------------------------------------------------------------
 
-Loki stores centralized logs; Grafana Alloy collects application pod logs; kube-state-metrics exposes Kubernetes object state; prometheus-client instruments Flask. These are implemented in M6. AI/LLM remains planned.
+Loki stores centralized logs; Grafana Alloy collects application pod logs; kube-state-metrics exposes Kubernetes object state; prometheus-client instruments Flask. These are implemented in M6. M7 uses Python standard-library HTTP requests and the Gemini API (default model `gemini-3.1-flash-lite`); no additional Python dependency or local LLM is required.
 
 ------------------------------------------------------------------------
 
@@ -516,7 +539,26 @@ project-root/
 │   └── main.py
 │
 ├── tests/
-│   └── test_health.py
+│   ├── test_health.py
+│   ├── test_metrics.py
+│   ├── test_logging.py
+│   ├── test_ai_analysis.py
+│   ├── test_ai_cli.py
+│   └── test_ai_resilience.py
+│
+├── ai_engine/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── models.py
+│   ├── collectors/ (__init__, base, prometheus, loki, kubernetes)
+│   ├── detector.py
+│   ├── sanitizer.py
+│   ├── prompts.py
+│   ├── llm_provider.py
+│   ├── analyzer.py
+│   ├── application_detector.py
+│   ├── reporter.py
+│   └── cli.py
 │
 ├── config/
 │   └── .gitkeep
@@ -562,6 +604,10 @@ project-root/
 > but are intentionally not part of the tracked project structure.
 
 ### Directory and file purposes
+
+#### `ai_engine/`
+
+Host-side read-only analysis package: collectors obtain monitoring evidence, detector evaluates rules, sanitizer and prompts prepare bounded cloud input, provider validates Gemini responses, analyzer coordinates modes, and CLI/reporter expose results. Application detection uses repository markers. Local `evidence/` and `reports/` are ignored.
 
 #### `app/`
 
@@ -747,7 +793,7 @@ For M4, install Terraform (`>= 1.6.0, < 2.0.0`), use the locked Docker provider 
 
 For M5, enable Docker Desktop Kubernetes (single-node kubeadm), verify `kubectl`, use Windows PowerShell 5.1 and retain a verified local Linux image. See the [M5 guide](docs/kubernetes-deployment.md).
 
-M6 requires the existing M5 cluster, an instrumented local CI image, and the monitoring images described in section 17. AI tooling is planned for M7.
+M6 requires the existing M5 cluster, an instrumented local CI image, and the monitoring images described in section 17. M7 requires the active Python environment and working kubectl access to the M6 cluster for live analysis. Gemini access and internet connectivity are optional for cloud mode only.
 
 ------------------------------------------------------------------------
 
@@ -1455,9 +1501,45 @@ Controlled lab experiments verified on both laptops: scale application to zero a
 
 Prometheus retention is 24h/200MB; Loki retention is configured for 24h. Storage is bounded and ephemeral, not durable backup. Grafana is exposed through loopback port-forward only. Do not commit Secret values. The eight dashboard panels cover targets, request rate, latency, HTTP errors, memory, CPU, available and desired replicas.
 
+## M7 AI analysis operation
+
+Run from the repository root with the virtual environment active. Confirm the intended Kubernetes context (`docker-desktop` by default) and healthy M6 monitoring. The engine uses the existing kubectl permissions; it is not a separate RBAC security boundary.
+
+```powershell
+python -m ai_engine.cli --help
+python -m ai_engine.cli --detect-only
+python -m ai_engine.cli
+```
+
+For optional cloud analysis, obtain an individual Gemini API key from Google AI Studio, verify quota and billing, and configure only the current PowerShell session:
+
+```powershell
+$SecureKey = Read-Host "Enter Gemini API key" -AsSecureString
+$env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new("", $SecureKey).Password
+Remove-Variable SecureKey
+$env:GEMINI_MODEL = "gemini-3.1-flash-lite"
+python -m ai_engine.cli --ai
+```
+
+Never print or commit the key. A subscription does not establish API quota or billing. Cloud requests send allowlisted aggregate evidence rather than raw logs or pod names. Review provider data-use terms before enabling cloud mode. Remove the session key with `Remove-Item Env:GEMINI_API_KEY` when finished.
+
+```powershell
+New-Item -ItemType Directory -Force ai_engine/evidence
+$Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+python -m ai_engine.cli --detect-only --output "ai_engine/evidence/application-$Stamp.json"
+python -m ai_engine.cli --output "ai_engine/evidence/local-$Stamp.json"
+python -m ai_engine.cli --ai --output "ai_engine/evidence/gemini-$Stamp.json"
+```
+
+Reports refuse to overwrite existing files. Analysis reports use schema version 1. Detection-only output contains application metadata. `--project-root` selects the repository to inspect. Exit code 0 indicates successful CLI execution, not healthy infrastructure or successful cloud generation.
+
+Modes: `rule_based` (local), `gemini` (validated cloud response), `rule_based_fallback` (provider unavailable). Inspect `health_status`, `findings`, `ai_analysis` and `provider_error`. `healthy_observed` is limited to collected evidence, not a guarantee. Missing metrics are not zero measurements. Possible causes are hypotheses; recommendations are advisory and never executed automatically. The initial P95 latency threshold is one second, not a measured SLO.
+
+Troubleshooting: check kubectl context, monitoring services and collection errors; check model access, quota and connectivity if fallback occurs. Use local mode when cloud access is unavailable. Do not expose credentials or commit individual reports. Marker detection is not full source-code understanding or automatic configuration generation.
+
 # 18. Automated Testing
 
-With the virtual environment activated, run `python -m pytest -q`. The M6 baseline is **11 passed** on both members' laptops and Jenkins builds. Tests cover application health, metrics and structured logging behavior, including severity, endpoint normalization and suppression of routine successful probe logs. Historical M1–M5 test counts are not current expectations.
+With the virtual environment activated, run `python -m pytest -q`. The M6 baseline is **11 passed** on both members' laptops and Jenkins builds. Tests cover application health, metrics and structured logging behavior, including severity, endpoint normalization and suppression of routine successful probe logs. Historical M1–M6 test counts are not current expectations. The M7 acceptance baseline is **38 passed**: 11 regression, 5 analysis, 5 CLI and 17 resilience tests. Jenkins copies `ai_engine/` into its isolated test container. Tests use synthetic data and mocked providers; no live API key is needed.
 
 # 19. Pytest Configuration
 
@@ -1896,20 +1978,7 @@ See [M5 guide](docs/kubernetes-deployment.md).
 
 ## M7 --- AI-Powered DevOps Analysis
 
-Planned work:
-
--   Collect application and infrastructure information
--   Detect abnormal behavior
--   Analyze logs and metrics
--   Identify possible root causes
--   Generate troubleshooting recommendations
--   Provide intelligent DevOps assistance
--   Explore AI-assisted application/framework/configuration detection
--   Explore generation or validation of deployment configuration from
-    detected application characteristics
-
-AI-generated deployment configuration will be treated as an assisted
-capability and validated before being used in deployment.
+Implementation available; individual verification and formal closure required. See sections 3, 4, 17 and 18 for capabilities, operation and tests. Automatic deployment configuration generation and validation remain future work.
 
 ------------------------------------------------------------------------
 
@@ -2096,6 +2165,10 @@ These are common verification criteria, not a claim that every member has comple
 
 Expected outcomes: exact local image identity, healthy endpoints, correct configuration and probes, scaling and recovery, safe rollback, 88 checks with host access for the accepted explicit-image baseline, repeat deployment without unwanted recreation, and preserved M4 resources. See [individual verification results](docs/verification-results.md) for actual outcomes.
 
+### M7 verification contract
+
+Expected: 38 automated tests pass locally and in Jenkins; application detection identifies Python and Flask; local and cloud reports parse as JSON; actual Gemini mode is confirmed independently; missing-key fallback preserves deterministic findings; evidence remains ignored; reviewed feature branch is merged and main synchronized. Record individual results separately. Synthetic failure tests do not replace M8 live failure/recovery experiments.
+
 # 28. Milestone Summary
 
 ``` text
@@ -2106,12 +2179,12 @@ M3  Jenkins CI/CD                           Completed
 M4  Infrastructure Automation              Completed
 M5  Kubernetes Deployment                  Completed
 M6  Monitoring & Observability              Completed
-M7  AI-Powered DevOps Analysis              Planned
+M7  AI-Powered DevOps Analysis              Implemented; closure pending
 M8  Failure Simulation & Recovery           Planned
 M9  Integration & Final Validation          Planned
 ```
 
-M0–M6 are completed by both members. M7–M9 remain pending implementation. Individual evidence remains separate.
+M0–M6 are completed by both members. M7 implementation is available; individual verification and formal closure are required. M8–M9 remain planned. Individual evidence remains separate.
 
 The next milestones should continue to use the current Flask reference
 workload while keeping the CI/CD and deployment design sufficiently
@@ -2154,9 +2227,7 @@ AI-analysis layers.
 
 ### Decision 6 --- AI application onboarding
 
-AI-assisted detection of application language, framework, dependencies,
-ports, health checks, and deployment requirements is a future
-enhancement. It should not be treated as already implemented.
+M7 implements repository-marker language, framework and tooling detection. AI-assisted dependency, port, health-check and deployment requirement inference remains future work.
 
 ### Decision 7 --- Final demonstration
 
@@ -2199,7 +2270,7 @@ The local Jenkins root/socket setup is for trusted academic use only. Production
 
 Terraform owns the dedicated Docker network and application container. Ansible manages the private operational manifest and verifies the actual runtime; it does not independently provision those Terraform resources. The local image is referenced rather than destroyed with infrastructure. Keep state, saved plans, local variables and evidence out of Git. Docker access is privileged and must remain restricted to trusted users.
 
-Recovery is operator-approved automation, not autonomous AI self-healing. A stopped container was observed to disappear during Terraform planning with the locked Docker provider; refresh is not guaranteed to be side-effect free. Ansible check mode can predict a template change and then fail a content assertion because the file remains unmodified. Reproducibility covers local infrastructure with installed prerequisites and a retained image, not a fresh machine or stateful application. AI analysis, registry publishing and production security remain future work; centralized monitoring is implemented in M6. M5 implements a separate local Kubernetes deployment.
+Recovery is operator-approved automation, not autonomous AI self-healing. A stopped container was observed to disappear during Terraform planning with the locked Docker provider; refresh is not guaranteed to be side-effect free. Ansible check mode can predict a template change and then fail a content assertion because the file remains unmodified. Reproducibility covers local infrastructure with installed prerequisites and a retained image, not a fresh machine or stateful application. At M4, AI analysis was future work; M7 now provides read-only analysis. Registry publishing and production security remain future work; centralized monitoring is implemented in M6. M5 implements a separate local Kubernetes deployment.
 
 ### Decision 10 --- Local Kubernetes deployment boundary
 
@@ -2217,6 +2288,10 @@ M4 Terraform/Ansible resources remain independent. Jenkins is not automatically 
 ### Decision 11 --- Observability boundary
 
 M6 provides metrics, alerts and centralized logs for later AI analysis. No autonomous recovery, external alert notification, production HA or long-term stability guarantee is claimed. Keep the root README current after every milestone; retain supporting guides and individual evidence separately.
+
+### Decision 12 --- AI analysis boundary
+
+M7 is host-side, read-only and local-first. Cloud AI is opt-in, with allowlisted aggregate data and validated structured responses. Deterministic findings remain authoritative for observed health; AI suggestions are hypotheses and advisory only. No autonomous remediation, configuration generation, production reliability guarantee or unrestricted application onboarding is claimed. M8 will evaluate live failure and operator-controlled recovery.
 
 ## License
 
